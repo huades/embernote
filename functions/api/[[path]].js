@@ -109,8 +109,20 @@ async function createNote(env, data, hostname) {
     return json({ error: 'turnstile' }, 403);
   }
   const id = encode(crypto.getRandomValues(new Uint8Array(16)));
-  await initialize(env.DB);
   const expires = Math.floor(Date.now() / 1000) + data.ttl;
+  if (env.NOTES) {
+    const { ciphertext, iv, salt, seconds, views } = data;
+    await env.NOTES.getByName(id).create({
+      ciphertext,
+      iv,
+      salt,
+      seconds,
+      remaining: views,
+      expiresAt: expires * 1000,
+    });
+    return json({ id, expiresAt: expires * 1000 }, 201);
+  }
+  await initialize(env.DB);
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM notes WHERE id IN (
       SELECT id FROM notes WHERE expires_at <= unixepoch() ORDER BY expires_at LIMIT 100
@@ -123,8 +135,13 @@ async function createNote(env, data, hostname) {
   return json({ id, expiresAt: expires * 1000 }, 201);
 }
 
-async function openNote(db, id) {
+async function openNote(env, id) {
   if (!validBytes(id, 16)) return json({ error: 'gone' }, 404);
+  if (env.NOTES) {
+    const result = await env.NOTES.getByName(id).claim();
+    return result ? json(result) : json({ error: 'gone' }, 404);
+  }
+  const db = env.DB;
   await initialize(db);
   // D1 executes a batch in a single transaction. The final claim and the
   // deletion commit together, even if two readers submit at the same time.
@@ -151,11 +168,11 @@ export async function onRequest({ request, env }) {
     const method = config ? 'GET' : 'POST';
     if (request.method !== method) return json({ error: 'method' }, 405, { Allow: method });
     if (!config && request.headers.get('Origin') !== url.origin) return json({ error: 'origin' }, 403);
-    if (!env.DB) return json({ error: 'missing_db' }, 503);
+    if (!env.NOTES && !env.DB) return json({ error: 'missing_db' }, 503);
     if (open) {
       const body = await readJson(request, 128);
       if (Object.keys(body).length) return json({ error: 'invalid' }, 400);
-      return await openNote(env.DB, open[1]);
+      return await openNote(env, open[1]);
     }
     // A half-configured Turnstile setup must not silently allow submissions.
     const siteKey = env.TURNSTILE_SITE_KEY || '';

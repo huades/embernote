@@ -82,16 +82,28 @@ async function api(url, body) {
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
   });
+  // Static-only deployments can serve the home page for every API request.
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    if ([200, 404, 405].includes(response.status)) throw new Error('missing_api');
+    throw new Error('unavailable');
+  }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error);
   return data;
 }
 
 function report(error) {
+  if (error.message === 'missing_api') {
+    $('status').textContent = tr(
+      '密信接口未部署。请从仓库根目录部署完整的 Worker，不能只发布 public 静态文件。',
+      'The note API is missing. Deploy the full Worker from the repository root, including its API.',
+    );
+    return;
+  }
   if (error.message === 'missing_db') {
     $('status').textContent = tr(
-      '站点尚未配置数据库。请在 Pages 中绑定名为 DB 的 D1 数据库并重新部署。',
-      'Bind a D1 database as DB in Pages settings and redeploy.',
+      '缺少密信存储。请检查 Workers 部署配置中的 NOTES，或 Pages 的 D1 绑定 DB。',
+      'Missing storage. Check the Worker NOTES configuration or the Pages D1 binding DB.',
     );
     return;
   }

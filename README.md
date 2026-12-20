@@ -1,12 +1,48 @@
 # 烬信 · EmberNote
 
-[使用方法](#使用方法) · [本地运行](#本地运行) · [部署到 Cloudflare Pages](#部署到-cloudflare-pages) · [English](#english)
+[部署到 Workers](#部署到-workers) · [已有静态站点](#已有静态站点) · [使用方法](#使用方法) · [本地运行](#本地运行) · [Pages 兼容部署](#pages-兼容部署) · [English](#english)
 
 烬信是一款无需注册的加密短笺工具。发送者分享链接，收信人确认后才领取密信。默认只能领取一次，阅读倒计时结束后，页面用[焚烧动画](./docs/artwork.md)清除正文。
 
-**Cloudflare Pages 自动部署**　首次在网页端连接 GitHub 仓库并绑定一个空的 D1 数据库，应用会自动建表。此后推送到 `main` 即可触发生产部署。
+**推荐使用 Cloudflare Workers。** 连接 GitHub 后，Cloudflare 会一起部署网页、读写接口和密信存储。以后每次推送或合并到 `main` 都会触发生产部署。
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/huades/embernote)
+
+[上方按钮](https://developers.cloudflare.com/workers/platform/deploy-buttons/)适合首次安装，会在你的 Git 账号下创建仓库副本。**已有仓库的维护者请直接连接原仓库**，这样原仓库的更新才能触发部署。
 
 ![烬信桌面端撰写密信页面 / EmberNote desktop preview](./docs/preview.webp)
+
+## 部署到 Workers
+
+以下操作均在 [Cloudflare Dashboard](https://dash.cloudflare.com/) 网页端完成。准备好 GitHub 和 Cloudflare 账号即可，无需在本机安装部署工具。
+
+1. 打开 **Workers & Pages → Create application → GitHub**。授权 Cloudflare 访问目标仓库，选择 [`huades/embernote`](https://github.com/huades/embernote) 或自己的副本。已有同名 Worker 请直接看[已有静态站点](#已有静态站点)。
+2. 按下表核对[构建设置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)，点击 **Save and Deploy**。表中的命令由 Cloudflare 执行，云端会自动安装项目锁定版本的部署工具。
+3. 在 **Settings → Build → Branch control** 确认[生产分支](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)为 `main`。此后每次更新可在 **Deployments → View build history** 查看日志，核对成功构建的提交编号与 GitHub `main` 最新提交一致，并确认对应版本已成为 **Active Deployment**。
+
+| Workers Dashboard 字段 | 填写内容 / Value |
+| --- | --- |
+| Worker name | `embernote`，与 [wrangler.jsonc](./wrangler.jsonc) 中的 `name` 一致 |
+| Production branch | `main` |
+| Root directory | 仓库根目录，保留默认值 / Repository root |
+| Build command | `npm run build` |
+| Deploy command | `npm run deploy` |
+| Output directory | 无需填写 / Leave unset |
+
+[项目配置](./wrangler.jsonc)指定 `public/` 存放网页，[cloudflare/worker.mjs](./cloudflare/worker.mjs) 处理 `/api/*`。部署时自动建立 `NOTES` 绑定，每封信由独立的 [Durable Object](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) 保存密文和剩余次数，底层使用 SQLite。无需创建 D1、填写数据库 ID 或 D1 令牌，也无需手动添加绑定。
+
+### 已有静态站点
+
+遇到「**无法向仅包含静态资源的 Worker 添加绑定**」时，当前版本只发布了网页。可以保留现有 Worker 和域名，在原项目切换到完整部署。
+
+1. 打开该 Worker 的 **Settings → Build**。若尚未连接 GitHub，点击 **Connect**。确认连接的 `main` 分支已包含根目录的 `wrangler.jsonc` 和 `cloudflare/worker.mjs`，且 Worker 名称与配置一致。
+2. 将根目录从 `public` 改回仓库根目录。按上表填写两个命令，移除旧的 `--assets` 参数及其他静态目录覆盖设置，保存更改。
+3. 在构建历史中重新构建包含上述文件的最新提交。若旧记录对应较早的代码，请等新版推送到 `main` 后检查新构建。无需在静态版本的绑定页面操作。
+
+### 验证部署
+
+1. 在项目提供的 `*.workers.dev` 地址后加上 `/api/config`。未开启人机验证时应显示 `{"siteKey":""}`，开启后则显示公开的站点密钥。若返回首页或 404，请检查生产版本是否包含接口代码。
+2. 回到首页，生成一封限领一次、显示 10 秒的测试密信。在新标签页确认阅读，等待正文消失。再次打开**原始完整链接**并确认阅读，应提示密信已失效。这一步同时验证了写入、领取和次数限制。
 
 ## 使用方法
 
@@ -40,49 +76,26 @@ npm run check
 npm run build
 ```
 
-## 部署到 Cloudflare Pages
+## Pages 兼容部署
 
-准备一个 Cloudflare 账号和一个你有权连接的 GitHub 仓库。可以在 GitHub 上将本项目 **Fork** 到自己的账号。以下配置均在 [Cloudflare Dashboard](https://dash.cloudflare.com/) 网页端完成。
+已有 Cloudflare Pages 项目可以继续使用 Pages Functions 和 D1 数据库。**Workers 与 Pages 的存储独立，切换时不会迁移密信。** 如需保留旧链接，请让原站点和原数据库继续服务到旧链接全部过期。
 
-### 1. 创建数据库
+1. 在 Dashboard 的 **D1 SQL Database → Create database** 新建空库，例如 `embernote-db`。首次读写会自动创建表和索引，[schema.sql](./schema.sql) 仅供核对。已有数据库可继续使用。
+2. 新建项目时进入 **Workers & Pages → Create application → Continue to Pages → Import an existing Git repository**，连接 GitHub，点击 **Begin setup**。[Pages 构建设置](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/)使用生产分支 `main`、框架 `None`、Build command `exit 0`、Build output directory `public`、默认仓库根目录。选择 **Save and Deploy**，保留根目录的 `functions/`。
+3. 进入项目的 **Production → Settings → Bindings → Add → D1 database**，将[绑定名](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases)填为 `DB`，选中数据库并保存。在 **Deployments** 对最新生产部署选择 **Retry deployment**。预览环境建议使用独立测试库。
+4. 在 **Settings → Build → Branch control** 选择 `main` 并勾选 [Enable automatic production branch deployments](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)。推送或合并后，在 **Deployments** 核对 **Production** 记录为 **Success**，提交编号与 GitHub 一致。用 `*.pages.dev` 地址执行[相同验证](#验证部署)。
 
-进入 Cloudflare 的托管数据库服务 [D1 SQL Database](https://developers.cloudflare.com/d1/get-started/)，点击 **Create database**，取名如 `embernote-db`。保留空库即可。应用会在首次写入或领取密信时自动创建 `notes` 表和过期时间索引。[schema.sql](./schema.sql) 供核对表结构，无需手动运行。
+## 可选设置
 
-### 2. 连接 GitHub
-
-进入 **Workers & Pages → Create application**，在页面底部选择 **Continue to Pages** 或 **Get started**。点击 **Import an existing Git repository**，授权 GitHub 访问目标仓库，选中仓库后点击 **Begin setup**。按 [Pages 静态站点指南](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/) 填写并选择 **Save and Deploy**。
-
-| Dashboard 字段 | 填写内容 / Value |
-| --- | --- |
-| Production branch | `main` |
-| Framework preset | `None` |
-| Build command | `exit 0` |
-| Build output directory | `public` |
-| Root directory | 留空，使用仓库根目录 / Leave at repository root |
-
-`public/` 存放网页、浏览器加密代码和焚烧效果。根目录的 `functions/` 提供读写接口。首次部署后还需完成数据库绑定，才能创建密信。
-
-### 3. 绑定 D1 并重新部署
-
-打开 Pages 项目，选择 **Production** 环境，进入 **Settings → Bindings → Add → D1 database**。将 **Variable name** 填为 `DB`（大写），选择刚才的数据库并保存。[绑定](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases)让接口能访问指定数据库。如需预览环境，建议为 **Preview** 单独初始化并绑定另一个测试库。
-
-返回 **Deployments**，打开最新生产部署的菜单，选择 **Retry deployment** 使配置生效。首次接入后，进入 **Settings → Build → Branch control**，确认生产分支为 `main`，勾选 **Enable automatic production branch deployments** 并保存。详见 [Pages 分支控制](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)。
-
-此后，推送或合并到 `main` 会触发[自动部署](https://developers.cloudflare.com/pages/get-started/git-integration/)。在 **Deployments** 中找到对应的 **Production** 记录，核对提交短哈希（提交编号的前几位）与 GitHub 的 `main` 最新提交一致，确认状态为 **Success** 后访问站点。构建失败时打开该记录查看日志。
-
-### 4. 验证与可选设置
-
-打开项目显示的 `*.pages.dev` 地址，创建一封限领一次、显示 10 秒的测试密信。在新标签页确认阅读，等待正文消失。再次打开**原始完整链接**并确认阅读，应提示密信已失效。
-
-- 如需**自定义域名**，在项目的 **Custom domains → Set up a custom domain** 输入域名，按提示确认 [DNS 域名解析记录](https://developers.cloudflare.com/pages/configuration/custom-domains/)，待域名生效后用 HTTPS 访问。
-- 如需**减少自动批量创建**，在 [Turnstile → Add widget](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) 添加实际使用的主机名，选择 **Managed**。回到 Pages 项目 **Settings → Variables and Secrets**，把站点密钥写入文本变量 `TURNSTILE_SITE_KEY`，把私密密钥写入 `TURNSTILE_SECRET_KEY` 并选择 **Encrypt**。保存后重新部署。默认两项均留空，仅配置一项会阻止创建密信。
+- **自定义域名**可以在 [Workers](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 的 **Settings → Domains & Routes → Add → Custom Domain** 或 [Pages](https://developers.cloudflare.com/pages/configuration/custom-domains/) 的 **Custom domains → Set up a custom domain** 添加，按提示完成域名验证后使用 HTTPS 访问。
+- 如需**减少自动批量创建**，在 [Turnstile → Add widget](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) 添加实际使用的主机名，选择 **Managed**。在项目运行时的 **Settings → Variables and Secrets** 中，添加文本变量 `TURNSTILE_SITE_KEY` 和加密密钥 `TURNSTILE_SECRET_KEY`，分别填入站点密钥和私密密钥。保存并重新部署。默认两项均留空，仅配置一项会阻止创建密信。
 
 ## 隐私与常见问题
 
 - **谁能读信？** 浏览器使用 AES-256-GCM 加密，随机密钥放在链接的 [`#` 片段](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)中。应用只上传密文和必要参数。若设置密码，浏览器结合链接密钥和密码派生加密密钥。请信任部署方后再使用，并保护好完整链接。收信人仍可复制、截图或保存内容。
-- **到期就物理擦除吗？** 到期后接口立即拒绝领取。尝试领取过期密信会清除该条记录，每次创建还会清理最多 100 条过期记录。历史密文可能保留在 [D1 恢复记录](https://developers.cloudflare.com/d1/reference/time-travel/)中。
-- **能打开首页却无法生成链接？** 检查 `DB` 绑定、`notes` 表、Turnstile 配置及最新部署状态。直接双击 `index.html` 或只上传 `public/` 会缺少服务端接口。
-- **收信人无法打开？** 检查链接是否包含完整的 `#` 片段，有无过期或用完次数。丢失链接密钥或密码后，应用无法恢复正文。
+- **到期如何清理？** 两种部署都会在领取时检查有效期，过期立即拒绝领取。Workers 用[定时任务](https://developers.cloudflare.com/durable-objects/api/alarms/)清理到期密信。Pages 在尝试领取过期密信时清理该条记录，每次创建还会清理最多 100 条过期记录。[Durable Objects](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) 和 [D1](https://developers.cloudflare.com/d1/reference/time-travel/) 的恢复历史可能保留旧密文。
+- **无法生成链接？** 依次核对 `/api/config`、生产部署的提交编号、存储绑定（Workers 为 `NOTES`，Pages 为 `DB`）和 Turnstile 的两项设置。直接打开 `index.html` 或只发布 `public/` 会缺少接口。
+- **收信人无法打开？** 检查完整链接是否包含 `#` 片段，有无过期或用完次数。丢失链接密钥或密码后，应用无法恢复正文。
 
 ---
 
@@ -102,20 +115,28 @@ Install [Node.js](https://nodejs.org/) 24+ with npm. Download and extract the re
 
 Visit [http://127.0.0.1:8788](http://127.0.0.1:8788) on the same computer. Restarting clears the in-memory SQLite database. Press `Ctrl+C` to stop. Run `npm test`, `npm run check` and `npm run build` from the same directory. The build validates existing static files.
 
-### Deploy through the Cloudflare dashboard
+### Deploy to Cloudflare Workers
 
-Use a GitHub repository you can authorize, such as your own fork. Sign in to the [Cloudflare dashboard](https://dash.cloudflare.com/).
+Use the [Cloudflare dashboard](https://dash.cloudflare.com/). The [Deploy to Cloudflare button](https://deploy.workers.cloudflare.com/?url=https://github.com/huades/embernote) creates a new copy in your Git account. If you already maintain the repository, **connect it directly** so its updates trigger builds.
 
-1. In **D1 SQL Database**, create an empty database such as `embernote-db`. The app automatically creates the table and index on first use. [schema.sql](./schema.sql) documents the schema.
-2. Go to **Workers & Pages → Create application → Continue to Pages → Import an existing Git repository**. Authorize GitHub, select the repository and choose **Begin setup**. Use branch `main`, preset `None`, build command `exit 0`, output `public` and the default repository root. Choose **Save and Deploy**. Keep `functions/` alongside `public/` to serve the API.
-3. In the Pages project’s **Production** settings, select **Bindings → Add → D1 database**. Name the binding `DB` and select your database. Save, then choose **Retry deployment** on the latest production deployment under **Deployments**. Use a separate database for previews. By default, later pushes to `main` redeploy automatically.
-4. Under **Settings → Build → Branch control**, check that `main` is the production branch and **Enable automatic production branch deployments** is selected. Save changes. After a push or merge to `main`, open **Deployments**. Check that the successful **Production** deployment matches the latest GitHub commit ID. Open the build log if deployment fails.
-5. Visit your `*.pages.dev` address, create a single-use note with a 10-second timer, then read it in a new tab. Once it disappears, reopen the original link and confirm again. The second attempt should fail.
+1. Go to **Workers & Pages → Create application → GitHub**. Authorize access to `huades/embernote` or your copy. For an existing Worker use **Settings → Build → Connect** if needed.
+2. Set the Worker name to `embernote`, matching [wrangler.jsonc](./wrangler.jsonc). Keep the repository root, use `npm run build` for **Build command** and `npm run deploy` for **Deploy command**, and leave the output directory unset. Choose **Save and Deploy**. Cloudflare installs the pinned deployment tool and provisions the `NOTES` binding. Each note uses a SQLite-backed Durable Object. No D1 database, ID, token or manual binding is required.
+3. Under **Settings → Build → Branch control**, select `main` as the production branch. Pushes and merges trigger [automatic deployments](https://developers.cloudflare.com/workers/ci-cd/builds/). Under **Deployments → View build history**, match the successful build to the latest GitHub commit and verify the active deployment.
+4. **If your current Worker is assets-only**, keep the Worker and domain. In **Settings → Build**, restore the repository root, replace the old commands with the settings above and remove any `--assets` override. Rebuild a commit containing both `wrangler.jsonc` and `cloudflare/worker.mjs`. The latter handles `/api/*`.
+5. Visit `/api/config` on the assigned `*.workers.dev` domain. Expect `{"siteKey":""}` unless Turnstile is enabled. HTML or a 404 suggests a missing API. Create a single-use note with a 10-second timer, read it in another tab, then reopen the original link and confirm again. The second claim should fail.
 
-**Optional settings.** For a domain, use **Custom domains → Set up a custom domain** and follow the DNS instructions. To deter automated creation, add a [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) for your hostnames. Under **Settings → Variables and Secrets**, add `TURNSTILE_SITE_KEY` as text and `TURNSTILE_SECRET_KEY` as an encrypted secret. Save and redeploy. Leave both unset to disable Turnstile.
+### Optional Pages deployment
 
-### Privacy and troubleshooting
+Pages Functions and D1 use separate storage. Switching platforms does not migrate notes. Keep the old site and database available until outstanding links expire.
 
-- The browser encrypts the text with AES-256-GCM. The app keeps the key in the URL fragment and sends ciphertext and metadata to the API. Password-protected notes also require the password. Trust the site operator and protect the full link. Recipients can still save or screenshot the message.
-- Expiration blocks new claims immediately. An attempt to claim an expired note removes it. Each new note also clears up to 100 expired records. [D1 recovery history](https://developers.cloudflare.com/d1/reference/time-travel/) may retain earlier ciphertext.
-- If creation fails, check the `DB` binding, `notes` table, both Turnstile settings and the latest deployment. Serving only static files omits the API. If reading fails, check the full `#` fragment, expiration and remaining claims. Lost keys or passwords cannot be recovered.
+1. Create an empty **D1 SQL Database** or reuse the existing one. The app initializes the table and index on first use.
+2. Go to **Workers & Pages → Create application → Continue to Pages → Import an existing Git repository**. Choose GitHub, **Begin setup**, branch `main`, preset `None`, build command `exit 0`, output `public` and the repository root. Select **Save and Deploy**.
+3. In production **Settings → Bindings → Add → D1 database**, bind the database as `DB`. Save and select **Retry deployment** under **Deployments**.
+4. Under **Settings → Build → Branch control**, select `main` and **Enable automatic production branch deployments**. Check that the successful production deployment matches the latest commit. Repeat the API and note checks on `*.pages.dev`.
+
+### Options and privacy
+
+- For a custom domain, use **Settings → Domains & Routes → Add → Custom Domain** on Workers or **Custom domains → Set up a custom domain** on Pages.
+- To deter automated creation, add a [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) for your hostnames. Under runtime **Settings → Variables and Secrets**, add `TURNSTILE_SITE_KEY` as text and `TURNSTILE_SECRET_KEY` as a secret. Save and redeploy. Leave both unset to disable Turnstile. If creation fails, check both settings and the storage binding.
+- The browser encrypts the text with AES-256-GCM. The app keeps the key in the URL fragment and sends ciphertext and metadata to the API. Trust the site operator and protect the full link. Lost keys and passwords cannot be recovered. Recipients can still save or screenshot the message.
+- Expiration immediately blocks new claims. Workers schedules a cleanup alarm per note. Pages deletes expired notes on attempted access and cleans up to 100 expired records per creation. Both platforms may retain earlier ciphertext in recovery history.

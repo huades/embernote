@@ -21,8 +21,16 @@ function checkTree(relative) {
     if (extname(file) !== '.webp') files.set(file, source(file));
   }
 }
-for (const folder of ['public', 'functions', 'tests', 'scripts', 'docs']) checkTree(folder);
-for (const name of ['schema.sql', 'README.md', 'package.json', '.gitignore', '.gitattributes'])
+for (const folder of ['public', 'functions', 'cloudflare', 'tests', 'scripts', 'docs']) checkTree(folder);
+for (const name of [
+  'schema.sql',
+  'README.md',
+  'package.json',
+  'package-lock.json',
+  'wrangler.jsonc',
+  '.gitignore',
+  '.gitattributes',
+])
   files.set(name, source(name));
 for (const [name, text] of files) {
   assert.doesNotMatch(text, /^\uFEFF|\uFFFD|[ \t]+$/mu, 'Invalid text or trailing spaces: ' + name);
@@ -47,6 +55,12 @@ if (build) {
   assert.ok(files.has('functions/api/[[path]].js'));
   assert.ok(JSON.parse(files.get('public/_routes.json')).include.includes('/api/*'));
   assert.ok(files.get('public/_headers').includes('Content-Security-Policy:'));
+  const config = files.get('wrangler.jsonc');
+  assert.match(config, /"main"\s*:\s*"(?:\.\/)?cloudflare\/worker\.mjs"/, 'Missing Worker entry');
+  assert.match(config, /"run_worker_first"\s*:\s*\[\s*"\/api\/\*"/, 'API must run before assets');
+  assert.match(config, /"name"\s*:\s*"NOTES"/, 'Missing Worker storage binding');
+  assert.match(config, /"new_sqlite_classes"\s*:\s*\[\s*"SecretNote"/, 'Missing SQLite migration');
+  assert.ok(files.has('cloudflare/worker.mjs'));
   for (const file of ['crypto.js', 'burn.js']) await import('../public/' + file);
-  console.log('Static assets, DOM references, imports and Pages routes OK. Output: public/');
+  console.log('Assets, DOM references, imports, Worker and Pages routes OK. Output: public/');
 }

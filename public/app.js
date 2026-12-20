@@ -1,5 +1,8 @@
-import { seal, unseal, validKey } from './crypto.js';
+import { parseFragment, sealBundle, unsealBundle, unseal } from './crypto.js';
 import { burn } from './burn.js';
+import { startFuse } from './fuse.js';
+import { setupAttachments } from './attachments.js';
+import { setupSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const panel = $('panel');
@@ -7,6 +10,8 @@ const message = $('message');
 let english = false;
 let refreshView = () => {};
 const tr = (zh, en) => (english ? en : zh);
+const attachments = setupAttachments(tr);
+const refreshSettings = setupSettings(tr);
 const translations = [];
 for (const [source, attr] of [
   ['data-en', null],
@@ -28,6 +33,8 @@ function translate() {
   document.title = tr('烬信 EmberNote · 阅后即焚', 'EmberNote · Burn after reading');
   $('language').setAttribute('aria-label', tr('Switch to English', '切换至中文'));
   for (const update of translations) update();
+  refreshSettings();
+  attachments.render();
   refreshView();
 }
 
@@ -80,7 +87,7 @@ async function api(url, body) {
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(body ? 120000 : 20000),
   });
   // Static-only deployments can serve the home page for every API request.
   if (!response.headers.get('content-type')?.includes('application/json')) {
@@ -93,6 +100,20 @@ async function api(url, body) {
 }
 
 function report(error) {
+  if (error.message === 'too_large' || error instanceof RangeError) {
+    $('status').textContent = tr(
+      '密信过大，请减少内容或附件。',
+      'Note too large. Remove some text or files.',
+    );
+    return;
+  }
+  if (error.message === 'Invalid file name' || error.name === 'NotReadableError') {
+    $('status').textContent = tr(
+      '文件无法读取，请检查文件名并重新选择。',
+      'Check the file name and select the file again.',
+    );
+    return;
+  }
   if (error.message === 'missing_api') {
     $('status').textContent = tr(
       '密信接口未部署。请从仓库根目录部署完整的 Worker，不能只发布 public 静态文件。',
@@ -146,8 +167,8 @@ function configure() {
   return verification;
 }
 
-function share({ id, expiresAt }, key, views, seconds, locked) {
-  $('link').value = location.origin + '/#' + id + '.' + key;
+function share({ expiresAt }, fragment, views, seconds, locked) {
+  $('link').value = location.origin + '/#' + fragment;
   $('separate').hidden = !locked;
   show('share', () => {
     const deadline = new Date(expiresAt).toLocaleString(tr('zh-CN', 'en'), {
@@ -187,8 +208,8 @@ $('protect').onchange = () => {
 $('compose').onsubmit = async (event) => {
   event.preventDefault();
   if ($('generate').disabled) return;
-  if (!message.value.trim()) {
-    message.setCustomValidity(tr('请先填写密信内容。', 'Enter your note first.'));
+  if (!message.value.trim() && !attachments.draft.length) {
+    message.setCustomValidity(tr('请写下内容或添加附件。', 'Enter a note or add a file.'));
     message.reportValidity();
     return;
   }
@@ -201,18 +222,23 @@ $('compose').onsubmit = async (event) => {
     if (widget !== undefined && !token) throw new Error('turnstile');
     const views = Number($('views').value);
     const seconds = Number($('seconds').value);
-    const { key, ...payload } = await seal(message.value, $('password').value);
-    const result = await api('/api/notes', {
+    $('status').textContent = tr('正在加密…', 'Encrypting…');
+    const { fragment, ...payload } = await sealBundle(message.value, attachments.draft, $('password').value);
+    $('status').textContent = tr('正在上传密文…', 'Uploading encrypted note…');
+    const result = await api('/api/v2/notes', {
       ...payload,
       ttl: Number($('ttl').value),
       views,
       seconds,
       token,
     });
+    if (disposed) return;
+    if (result.id !== payload.id) throw new Error('invalid_response');
     const locked = $('protect').checked;
     $('compose').reset();
+    attachments.clear();
     if (widget !== undefined) window.turnstile.remove(widget);
-    share(result, key, views, seconds, locked);
+    share(result, fragment, views, seconds, locked);
   } catch (error) {
     report(error);
     if (widget !== undefined) window.turnstile.reset(widget);
@@ -222,23 +248,29 @@ $('compose').onsubmit = async (event) => {
 };
 
 let key;
+let version;
 let packet;
 let stopReading;
 let disposed = false;
-function read(text, seconds, remaining) {
+function read(text, files, seconds, remaining) {
   key = packet = null;
   $('passphrase').value = '';
   $('plain').textContent = text;
+  attachments.receive(files);
   text = '';
-  const deadline = Date.now() + seconds * 1000;
+  files = null;
+  const total = seconds * 1000;
+  const deadline = Date.now() + total;
   const start = performance.now();
+  const remainingMs = () => Math.max(0, Math.min(deadline - Date.now(), total - (performance.now() - start)));
+  let stopFuse = () => {};
   let interval;
   function tick() {
-    const ms = Math.max(0, Math.min(deadline - Date.now(), seconds * 1000 - (performance.now() - start)));
-    $('bar').style.transform = 'scaleX(' + ms / (seconds * 1000) + ')';
-    const left = Math.ceil(ms / 1000);
+    const left = Math.ceil(remainingMs() / 1000);
     $('timer').textContent = tr(left + ' 秒后焚毁', 'Burns in ' + left + 's');
-    if (!ms) stopReading?.();
+    $('timer').classList.toggle('urgent', left <= 3);
+    if ($('preview').open) $('previewTimer').textContent = $('timer').textContent;
+    if (!left) stopReading?.();
   }
   stopReading = async () => {
     stopReading = null;
@@ -246,9 +278,10 @@ function read(text, seconds, remaining) {
     document.removeEventListener('visibilitychange', tick);
     refreshView = () => {};
     $('plain').replaceChildren();
+    attachments.clear();
+    stopFuse();
     $('burn').disabled = true;
     $('timer').textContent = '';
-    $('bar').style.transform = 'scaleX(0)';
     $('guide').close();
     try {
       await burn(panel);
@@ -268,13 +301,21 @@ function read(text, seconds, remaining) {
   show('reader', tick);
   document.addEventListener('visibilitychange', tick);
   interval = setInterval(tick, 100);
+  try {
+    stopFuse = startFuse($('fuse'), remainingMs, total);
+  } catch {
+    // The timer and cleanup must also work without a canvas context.
+  }
 }
 $('burn').onclick = () => stopReading?.();
 
 async function decrypt(password) {
   const { seconds, remaining } = packet;
-  const text = await unseal(packet, key, password);
-  if (!disposed) read(text, seconds, remaining);
+  const { text, files } =
+    version === 2
+      ? await unsealBundle(packet, key, password)
+      : { text: await unseal(packet, key, password), files: [] };
+  if (!disposed) read(text, files, seconds, remaining);
 }
 
 $('unlock').onsubmit = async (event) => {
@@ -295,9 +336,11 @@ $('unlock').onsubmit = async (event) => {
   }
 };
 
-function receive(fragment) {
-  const match = /^([A-Za-z0-9_-]{21}[AQgw])\.([A-Za-z0-9_-]{43})$/.exec(fragment);
-  if (!match || !validKey(match[2])) {
+async function receive(fragment) {
+  let id;
+  try {
+    ({ id, key, version } = await parseFragment(fragment));
+  } catch {
     done(
       '链接不完整',
       'Invalid link',
@@ -306,15 +349,15 @@ function receive(fragment) {
     );
     return;
   }
-  const id = match[1];
-  key = match[2];
+  if (disposed) return;
+  const endpoint = version === 2 ? '/api/v2/notes/' : '/api/notes/';
   show('sealed');
   $('open').onclick = async () => {
     if ($('open').disabled) return;
     $('open').disabled = true;
-    $('status').textContent = '';
+    $('status').textContent = tr('正在领取密信…', 'Opening note…');
     try {
-      const response = await api('/api/notes/' + id + '/open', {});
+      const response = await api(endpoint + id + '/open', {});
       if (disposed) return;
       packet = response;
       history.replaceState(null, '', '/');
@@ -349,6 +392,7 @@ window.addEventListener('pagehide', () => {
   disposed = true;
   packet = key = null;
   $('plain').replaceChildren();
+  attachments.clear();
   $('link').value = '';
   $('compose').reset();
   $('unlock').reset();

@@ -44,9 +44,18 @@
           <h2><svg><use href="/icons.svg#pen"/></svg><span data-en="Write a note">撰写密信</span></h2>
           <span class="badge"><svg><use href="/icons.svg#shield"/></svg><span data-en="End-to-end encrypted">端到端加密</span></span>
         </div>
-        <div class="editor">
-          <textarea id="message" aria-label="密信内容" data-en-label="Note" placeholder="在这里写下你的秘密…" data-en-placeholder="Write your secret here…" spellcheck="false" maxlength="5000" required></textarea>
-          <span id="counter"><span id="length">0</span> / 5000</span>
+        <div class="editor" id="editor">
+          <textarea id="message" aria-label="密信内容" data-en-label="Note" placeholder="写下你的秘密，或拖入文件…" data-en-placeholder="Write a secret or drop files here…" spellcheck="false" maxlength="5000"></textarea>
+          <div id="draftFiles" class="file-list"></div>
+          <div class="tools">
+            <button id="addImage" type="button"><svg><use href="/icons.svg#photo"/></svg><span data-en="Image">图片</span></button>
+            <button id="addFile" type="button"><svg><use href="/icons.svg#clip"/></svg><span data-en="File">文件</span></button>
+            <small id="capacity">≤ 5 MiB</small>
+            <span id="counter"><span id="length">0</span> / 5000</span>
+          </div>
+          <input type="file" id="images" accept="image/*" multiple hidden>
+          <input type="file" id="files" multiple hidden>
+          <span id="dropHint" data-en="Drop to attach">松开鼠标添加附件</span>
         </div>
         <div class="settings">
           <label>
@@ -54,8 +63,9 @@
             <select id="ttl">
               <option value="600" data-en="10 min">10 分钟</option>
               <option value="3600" data-en="1 hour">1 小时</option>
-              <option value="86400" data-en="24 hours" selected>24 小时</option>
+              <option value="86400" data-en="1 day" selected>1 天</option>
               <option value="604800" data-en="7 days">7 天</option>
+              <option value="custom" data-en="Custom…">自定义…</option>
             </select>
             <svg class="arrow"><use href="/icons.svg#down"/></svg>
           </label>
@@ -65,16 +75,18 @@
               <option value="1" data-en="Once">1 次</option>
               <option value="3" data-en="3 times">3 次</option>
               <option value="5" data-en="5 times">5 次</option>
+              <option value="custom" data-en="Custom…">自定义…</option>
             </select>
             <svg class="arrow"><use href="/icons.svg#down"/></svg>
           </label>
           <label>
             <span><svg><use href="/icons.svg#flame"/></svg><span data-en="Burn after">焚毁倒计时</span></span>
             <select id="seconds">
-              <option value="10" data-en="10 sec">10 秒</option>
-              <option value="30" data-en="30 sec" selected>30 秒</option>
+              <option value="10" data-en="10 sec" selected>10 秒</option>
+              <option value="30" data-en="30 sec">30 秒</option>
               <option value="60" data-en="1 min">1 分钟</option>
               <option value="300" data-en="5 min">5 分钟</option>
+              <option value="custom" data-en="Custom…">自定义…</option>
             </select>
             <svg class="arrow"><use href="/icons.svg#down"/></svg>
           </label>
@@ -118,9 +130,12 @@
           <h2><svg><use href="/icons.svg#mail"/></svg><span data-en="Secret note">密信内容</span></h2>
           <span id="timer" role="timer"></span>
         </div>
-        <div class="progress"><div id="bar"></div></div>
-        <div id="plain" dir="auto" tabindex="0" translate="no"></div>
+        <div id="contents" tabindex="0" translate="no">
+          <div id="plain" dir="auto"></div>
+          <div id="receivedFiles" class="file-list"></div>
+        </div>
         <button class="primary" id="burn"><svg><use href="/icons.svg#flame"/></svg><span data-en="Burn this copy now">立即焚毁本页</span></button>
+        <canvas id="fuse" aria-hidden="true"></canvas>
       </section>
 
       <section id="gone" class="result" hidden>
@@ -138,16 +153,39 @@
     <span data-en="Your browser encrypts the message. The server stores only ciphertext.">密信在浏览器本地加密，服务器仅保存密文</span>
   </footer>
 
+  <dialog id="customDialog" aria-labelledby="customTitle">
+    <form id="customForm">
+      <h2 id="customTitle"></h2>
+      <div class="amount">
+        <input type="number" inputmode="numeric" id="amount" min="1" required step="1" aria-label="自定义数值" data-en-label="Custom value">
+        <select id="unit" aria-label="单位" data-en-label="Unit"></select>
+        <span id="times" data-en="views">次</span>
+      </div>
+      <p id="range"></p>
+      <div class="choices">
+        <button type="button" id="cancel" data-en="Cancel">取消</button>
+        <button type="submit" class="primary" data-en="Apply">确定</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="preview" aria-labelledby="filename">
+    <div class="head">
+      <b id="filename" dir="auto"></b>
+      <span id="previewTimer"></span>
+      <button id="closePreview" aria-label="关闭预览" data-en-label="Close preview"><svg><use href="/icons.svg#close"/></svg></button>
+    </div>
+    <img id="fullImage" alt="">
+  </dialog>
   <dialog id="guide" aria-labelledby="instructions">
     <button id="close" aria-label="关闭" data-en-label="Close"><svg><use href="/icons.svg#close"/></svg></button>
     <h2 id="instructions" data-en="How it works">使用说明</h2>
     <h3 data-en="1. Write and encrypt">1. 写下密信</h3>
-    <p data-en="Set the link lifetime, number of views and reading timer. The defaults are 24 hours, one view and 30 seconds.">设置链接有效期、阅读次数和焚毁倒计时。默认 24 小时内可领取 1 次，解密后可阅读 30 秒。</p>
+    <p data-en="Add text, paste a screenshot or drop up to 8 files (5 MiB total). Defaults are 1 day, one view and 10 seconds. Choose Custom to change any limit.">输入文字、粘贴截图或拖入附件。每封最多 8 个文件，合计 5 MiB。默认 1 天内可领取 1 次，解密后可阅读 10 秒。各选项均可自定义。</p>
     <h3 data-en="2. Share the complete link">2. 发送完整链接</h3>
     <p data-en="The part after # contains the decryption key. Keep the full link private. If you set a password, send it separately.">链接中 # 后的部分包含解密密钥。请只将完整链接交给收件人。若设置密码，请通过其他渠道单独告知。</p>
     <h3 data-en="3. Read and burn">3. 阅读与焚毁</h3>
     <p data-en="Opening consumes one view, even if the connection then drops. The last view removes the database entry. The timer clears this page. Other allowed views remain available until expiry.">确认领取会消耗一次机会，即便随后断网。最后一次领取时，数据库中的记录会删除。倒计时只清除当前页面，剩余次数在到期前仍可使用。</p>
-    <p class="hint" data-en="This cannot prevent screenshots, copying or saving a link in chat history.">阅后即焚无法阻止截屏、复制或聊天软件保留链接。</p>
+    <p class="hint" data-en="Viewing images does not pause the timer. Downloads and screenshots remain on the recipient’s device.">放大图片不会暂停倒计时。已下载的附件和截图会保留在收件人的设备上。</p>
   </dialog>
 </body>
 </html>

@@ -43,8 +43,10 @@ if (build) {
   const html = files.get('public/index.html');
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'Duplicate HTML id');
-  for (const [, id] of files.get('public/app.js').matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
-    assert.ok(ids.includes(id), 'Missing DOM element: ' + id);
+  for (const file of ['app.js', 'settings.js', 'attachments.js']) {
+    for (const [, id] of files.get('public/' + file).matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
+      assert.ok(ids.includes(id), 'Missing DOM element: ' + id);
+    }
   }
   const icons = files.get('public/icons.svg');
   for (const [, path, symbol] of html.matchAll(/(?:src|href)="\/([^"#]+)(?:#([^"]+))?"/g)) {
@@ -61,6 +63,7 @@ if (build) {
   assert.match(config, /"name"\s*:\s*"NOTES"/, 'Missing Worker storage binding');
   assert.match(config, /"new_sqlite_classes"\s*:\s*\[\s*"SecretNote"/, 'Missing SQLite migration');
   assert.ok(files.has('cloudflare/worker.mjs'));
-  for (const file of ['crypto.js', 'burn.js']) await import('../public/' + file);
+  for (const file of ['crypto.js', 'burn.js', 'fuse.js', 'settings.js', 'attachments.js'])
+    await import('../public/' + file);
   console.log('Assets, DOM references, imports, Worker and Pages routes OK. Output: public/');
 }

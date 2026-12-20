@@ -9,3 +9,22 @@ CREATE TABLE IF NOT EXISTS notes (
 );
 
 CREATE INDEX IF NOT EXISTS notes_expiry ON notes (expires_at);
+
+CREATE TABLE IF NOT EXISTS notes_v2 (
+  id TEXT PRIMARY KEY NOT NULL,
+  iv TEXT NOT NULL,
+  salt TEXT,
+  seconds INTEGER NOT NULL CHECK (seconds BETWEEN 1 AND 3600),
+  remaining INTEGER NOT NULL CHECK (remaining BETWEEN 0 AND 100),
+  expires_at INTEGER NOT NULL,
+  encoded_length INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS notes_v2_expiry ON notes_v2 (expires_at);
+
+CREATE TABLE IF NOT EXISTS note_parts (
+  note_id TEXT NOT NULL REFERENCES notes_v2(id) ON DELETE CASCADE,
+  part INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  PRIMARY KEY (note_id, part)
+);

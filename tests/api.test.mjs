@@ -34,7 +34,7 @@ function setup(t) {
 
 test('an empty D1 binding initializes automatically and matches schema.sql', async (t) => {
   const { create, sql, env, call } = setup(t);
-  sql.exec('DROP TABLE IF EXISTS notes');
+  sql.exec('DROP TABLE note_parts; DROP TABLE notes_v2; DROP TABLE notes');
   assert.equal((await create()).status, 201);
   const schema = (db) =>
     db

@@ -9,7 +9,8 @@ export class SecretNote extends DurableObject {
   }
 
   async claim() {
-    return new NoteStore(this.ctx.storage).claim();
+    // Keep a claim exclusive until all attachment chunks have been read.
+    return this.ctx.blockConcurrencyWhile(() => new NoteStore(this.ctx.storage).claim());
   }
 
   async alarm() {

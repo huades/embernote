@@ -48,6 +48,29 @@ function assertCleared(storage) {
   assert.equal(storage.alarmAt, null);
 }
 
+test('a large bundle survives an intermediate view and is removed in full on the last one', async (t) => {
+  const { storage, note } = fixture(t);
+  const ciphertext = 'abc_DEF0'.repeat(880000);
+  await new NoteStore(storage).create({ ...note, ciphertext, remaining: 2 });
+  assert.ok(storage.data.size > 2);
+  assert.equal(storage.data.get('note').ciphertext, undefined);
+  const first = await new NoteStore(storage).claim();
+  assert.equal(first.ciphertext, ciphertext);
+  assert.equal(first.remaining, 1);
+  assert.equal(storage.data.get('note').ciphertext, undefined);
+  assert.equal((await new NoteStore(storage).claim()).ciphertext, ciphertext);
+  assertCleared(storage);
+});
+
+test('alarms erase every attachment chunk even if no one opens the note', async (t) => {
+  const { storage, note, setTime } = fixture(t);
+  await new NoteStore(storage).create({ ...note, ciphertext: 'a'.repeat(1524288) });
+  assert.ok(storage.data.size > 2);
+  setTime(note.expiresAt);
+  await storage.fireAlarm();
+  assertCleared(storage);
+});
+
 test('a duplicate create cannot overwrite the note, its view count or its alarm', async (t) => {
   const { storage, note, payload } = fixture(t);
   await new NoteStore(storage).create(note);

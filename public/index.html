@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="description" content="烬信 EmberNote · 用加密链接分享密信，阅读后自动焚毁。">
+  <title>烬信 EmberNote · 阅后即焚</title>
+  <link rel="icon" href="/flame.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/flame.svg" width="32" height="38" alt="">烬信<span>EmberNote</span></a>
+    <nav>
+      <button id="help" aria-label="使用说明" data-en-label="How it works">
+        <svg><use href="/icons.svg#help"/></svg><span data-en="How it works">使用说明</span>
+      </button>
+      <button id="language" aria-label="Switch to English">
+        <svg><use href="/icons.svg#world"/></svg><span data-en="中文">EN</span>
+      </button>
+      <a class="github" href="https://github.com/huades/embernote" aria-label="GitHub repository" target="_blank" rel="noopener noreferrer">
+        <svg><use href="/icons.svg#github"/></svg>
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="tag" aria-hidden="true">BURN AFTER READING</div>
+      <h1><span data-en="Secret ">阅后</span><em data-en="notes">即焚</em></h1>
+      <p data-en="Share an encrypted link that vanishes after reading.">用加密链接分享秘密，阅读后自动销毁。</p>
+      <div class="art" aria-hidden="true">
+        <img alt="" src="/envelope.webp" fetchpriority="high" width="1536" height="1024">
+        <div id="sparks"></div>
+      </div>
+    </section>
+
+    <div id="panel" class="panel">
+      <form id="compose" autocomplete="off" hidden>
+        <div class="head">
+          <h2><svg><use href="/icons.svg#pen"/></svg><span data-en="Write a note">撰写密信</span></h2>
+          <span class="badge"><svg><use href="/icons.svg#shield"/></svg><span data-en="End-to-end encrypted">端到端加密</span></span>
+        </div>
+        <div class="editor">
+          <textarea id="message" aria-label="密信内容" data-en-label="Note" placeholder="在这里写下你的秘密…" data-en-placeholder="Write your secret here…" spellcheck="false" maxlength="5000" required></textarea>
+          <span id="counter"><span id="length">0</span> / 5000</span>
+        </div>
+        <div class="settings">
+          <label>
+            <span><svg><use href="/icons.svg#time"/></svg><span data-en="Expires in">有效期</span></span>
+            <select id="ttl">
+              <option value="600" data-en="10 min">10 分钟</option>
+              <option value="3600" data-en="1 hour">1 小时</option>
+              <option value="86400" data-en="24 hours" selected>24 小时</option>
+              <option value="604800" data-en="7 days">7 天</option>
+            </select>
+            <svg class="arrow"><use href="/icons.svg#down"/></svg>
+          </label>
+          <label>
+            <span><svg><use href="/icons.svg#eye"/></svg><span data-en="View limit">阅读次数</span></span>
+            <select id="views">
+              <option value="1" data-en="Once">1 次</option>
+              <option value="3" data-en="3 times">3 次</option>
+              <option value="5" data-en="5 times">5 次</option>
+            </select>
+            <svg class="arrow"><use href="/icons.svg#down"/></svg>
+          </label>
+          <label>
+            <span><svg><use href="/icons.svg#flame"/></svg><span data-en="Burn after">焚毁倒计时</span></span>
+            <select id="seconds">
+              <option value="10" data-en="10 sec">10 秒</option>
+              <option value="30" data-en="30 sec" selected>30 秒</option>
+              <option value="60" data-en="1 min">1 分钟</option>
+              <option value="300" data-en="5 min">5 分钟</option>
+            </select>
+            <svg class="arrow"><use href="/icons.svg#down"/></svg>
+          </label>
+        </div>
+        <label class="protect">
+          <svg><use href="/icons.svg#lock"/></svg><span data-en="Password protection">密码保护</span>
+          <input id="protect" type="checkbox" role="switch">
+        </label>
+        <input hidden disabled type="password" id="password" placeholder="设置密码，请通过另一渠道告知收件人" data-en-placeholder="Choose a password and send it separately" aria-label="设置密码" data-en-label="Set password" autocomplete="new-password" maxlength="256" required>
+        <div id="challenge" hidden></div>
+        <button class="primary" type="submit" id="generate"><svg><use href="/icons.svg#link"/></svg><span data-en="Create secret link">生成密信链接</span></button>
+      </form>
+
+      <section id="share" class="result" hidden>
+        <svg class="mark"><use href="/icons.svg#check"/></svg>
+        <h2 data-en="Your link is ready">密信链接已生成</h2>
+        <p id="summary"></p>
+        <input id="link" aria-label="密信链接" data-en-label="Secret link" readonly spellcheck="false">
+        <button class="primary" id="copy"><svg><use href="/icons.svg#copy"/></svg><span data-en="Copy link">复制链接</span></button>
+        <p class="hint" id="separate" data-en="Share the password through a different channel.">请通过其他渠道单独发送密码。</p>
+        <a href="/" class="again" data-en="Write another note">再写一封</a>
+      </section>
+
+      <section id="sealed" class="result" hidden>
+        <svg class="mark"><use href="/icons.svg#mail"/></svg>
+        <h2 data-en="You have a secret note">你收到了一封密信</h2>
+        <p data-en="Opening uses one view. If a password is needed, you can retry on this page. The timer starts after decryption.">确认后将消耗一次阅读机会。如需密码，可在本页重试。解密后开始焚毁倒计时。</p>
+        <button class="primary" id="open" data-en="Open note">确认阅读</button>
+      </section>
+
+      <form id="unlock" class="result" autocomplete="off" hidden>
+        <svg class="mark"><use href="/icons.svg#lock"/></svg>
+        <h2 data-en="Password required">输入阅读密码</h2>
+        <p data-en="You can retry here. Reloading will lose this copy.">可在本页重试，刷新页面将丢失本次领取的密信。</p>
+        <input type="password" id="passphrase" placeholder="输入发件人提供的密码" data-en-placeholder="Enter the sender’s password" aria-label="阅读密码" data-en-label="Password" required maxlength="256" autocomplete="off">
+        <button class="primary" data-en="Unlock note">解密阅读</button>
+      </form>
+
+      <section id="reader" hidden>
+        <div class="head">
+          <h2><svg><use href="/icons.svg#mail"/></svg><span data-en="Secret note">密信内容</span></h2>
+          <span id="timer" role="timer"></span>
+        </div>
+        <div class="progress"><div id="bar"></div></div>
+        <div id="plain" dir="auto" tabindex="0" translate="no"></div>
+        <button class="primary" id="burn"><svg><use href="/icons.svg#flame"/></svg><span data-en="Burn this copy now">立即焚毁本页</span></button>
+      </section>
+
+      <section id="gone" class="result" hidden>
+        <svg class="mark"><use href="/icons.svg#flame"/></svg>
+        <h2 id="outcome"></h2>
+        <p id="reason"></p>
+        <a class="primary" href="/" data-en="Write a new note">写一封新密信</a>
+      </section>
+      <noscript>请启用 JavaScript 使用烬信。 Please enable JavaScript.</noscript>
+      <div id="status" role="status"></div>
+    </div>
+  </main>
+  <footer>
+    <svg><use href="/icons.svg#shield"/></svg>
+    <span data-en="Your browser encrypts the message. The server stores only ciphertext.">密信在浏览器本地加密，服务器仅保存密文</span>
+  </footer>
+
+  <dialog id="guide" aria-labelledby="instructions">
+    <button id="close" aria-label="关闭" data-en-label="Close"><svg><use href="/icons.svg#close"/></svg></button>
+    <h2 id="instructions" data-en="How it works">使用说明</h2>
+    <h3 data-en="1. Write and encrypt">1. 写下密信</h3>
+    <p data-en="Set the link lifetime, number of views and reading timer. The defaults are 24 hours, one view and 30 seconds.">设置链接有效期、阅读次数和焚毁倒计时。默认 24 小时内可领取 1 次，解密后可阅读 30 秒。</p>
+    <h3 data-en="2. Share the complete link">2. 发送完整链接</h3>
+    <p data-en="The part after # contains the decryption key. Keep the full link private. If you set a password, send it separately.">链接中 # 后的部分包含解密密钥。请只将完整链接交给收件人。若设置密码，请通过其他渠道单独告知。</p>
+    <h3 data-en="3. Read and burn">3. 阅读与焚毁</h3>
+    <p data-en="Opening consumes one view, even if the connection then drops. The last view removes the database entry. The timer clears this page. Other allowed views remain available until expiry.">确认领取会消耗一次机会，即便随后断网。最后一次领取时，数据库中的记录会删除。倒计时只清除当前页面，剩余次数在到期前仍可使用。</p>
+    <p class="hint" data-en="This cannot prevent screenshots, copying or saving a link in chat history.">阅后即焚无法阻止截屏、复制或聊天软件保留链接。</p>
+  </dialog>
+</body>
+</html>

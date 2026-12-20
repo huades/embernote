@@ -1,0 +1,372 @@
+import { seal, unseal, validKey } from './crypto.js';
+import { burn } from './burn.js';
+
+const $ = (id) => document.getElementById(id);
+const panel = $('panel');
+const message = $('message');
+let english = false;
+let refreshView = () => {};
+const tr = (zh, en) => (english ? en : zh);
+const translations = [];
+for (const [source, attr] of [
+  ['data-en', null],
+  ['data-en-label', 'aria-label'],
+  ['data-en-placeholder', 'placeholder'],
+]) {
+  for (const el of document.querySelectorAll('[' + source + ']')) {
+    const zh = attr ? el.getAttribute(attr) : el.textContent;
+    const en = el.getAttribute(source);
+    translations.push(() => {
+      if (attr) el.setAttribute(attr, tr(zh, en));
+      else el.textContent = tr(zh, en);
+    });
+  }
+}
+
+function translate() {
+  document.documentElement.lang = tr('zh-CN', 'en');
+  document.title = tr('烬信 EmberNote · 阅后即焚', 'EmberNote · Burn after reading');
+  $('language').setAttribute('aria-label', tr('Switch to English', '切换至中文'));
+  for (const update of translations) update();
+  refreshView();
+}
+
+try {
+  english = localStorage.getItem('lang') === 'en';
+} catch {
+  /* Storage is optional. */
+}
+translate();
+$('language').onclick = () => {
+  english = !english;
+  try {
+    localStorage.setItem('lang', english ? 'en' : 'zh');
+  } catch {
+    /* Private mode. */
+  }
+  translate();
+};
+$('help').onclick = () => $('guide').showModal();
+$('close').onclick = () => $('guide').close();
+$('guide').onclick = (event) => {
+  if (event.target === $('guide') && !event.target.matches(':hover')) $('guide').close();
+};
+
+function show(id, update = () => {}) {
+  for (const el of panel.querySelectorAll(':scope > section, :scope > form')) el.hidden = el.id !== id;
+  $('status').textContent = '';
+  refreshView = update;
+  update();
+  panel.style.visibility = '';
+  if (id !== 'compose' && id !== 'sealed') {
+    const heading = $(id).querySelector('h2');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    if (panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+  }
+}
+
+function done(zh, en, why, reason) {
+  show('gone', () => {
+    $('outcome').textContent = tr(zh, en);
+    $('reason').textContent = tr(why, reason);
+  });
+}
+
+async function api(url, body) {
+  const response = await fetch(url, {
+    method: body ? 'POST' : 'GET',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function report(error) {
+  if (error.message === 'missing_db') {
+    $('status').textContent = tr(
+      '站点尚未配置数据库。请在 Pages 中绑定名为 DB 的 D1 数据库并重新部署。',
+      'Bind a D1 database as DB in Pages settings and redeploy.',
+    );
+    return;
+  }
+  $('status').textContent =
+    error.message === 'turnstile'
+      ? tr('请完成人机验证后重试。', 'Please complete the verification and try again.')
+      : tr(
+          '服务暂时不可用，请检查网络或站点配置后重试。',
+          'Service unavailable. Check your connection or site settings and try again.',
+        );
+}
+
+let widget;
+let verification;
+async function prepareVerification() {
+  const { siteKey } = await api('/api/config');
+  if (!siteKey) return;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  $('challenge').hidden = false;
+  widget = window.turnstile.render('#challenge', {
+    sitekey: siteKey,
+    theme: 'dark',
+    size: 'flexible',
+    language: tr('zh-cn', 'en'),
+  });
+}
+
+function configure() {
+  verification = prepareVerification().catch((error) => {
+    verification = null;
+    report(error);
+    return false;
+  });
+  return verification;
+}
+
+function share({ id, expiresAt }, key, views, seconds, locked) {
+  $('link').value = location.origin + '/#' + id + '.' + key;
+  $('separate').hidden = !locked;
+  show('share', () => {
+    const deadline = new Date(expiresAt).toLocaleString(tr('zh-CN', 'en'), {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    $('summary').textContent = tr(
+      '可领取 ' + views + ' 次，阅读 ' + seconds + ' 秒后焚毁。' + deadline + ' 到期。',
+      views + (views === 1 ? ' view' : ' views') + ' · ' + seconds + 's per view · Expires ' + deadline,
+    );
+  });
+}
+
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('link').value);
+    $('status').textContent = tr('链接已复制', 'Link copied');
+  } catch {
+    $('link').select();
+    $('status').textContent = tr('已选中链接，请手动复制。', 'Link selected. Please copy it manually.');
+  }
+};
+$('link').onclick = () => $('link').select();
+message.oninput = () => {
+  $('length').textContent = message.value.length;
+  message.setCustomValidity('');
+};
+$('protect').onchange = () => {
+  const enabled = $('protect').checked;
+  $('password').hidden = $('password').disabled = !enabled;
+  if (enabled) $('password').focus();
+  else $('password').value = '';
+};
+
+$('compose').onsubmit = async (event) => {
+  event.preventDefault();
+  if ($('generate').disabled) return;
+  if (!message.value.trim()) {
+    message.setCustomValidity(tr('请先填写密信内容。', 'Enter your note first.'));
+    message.reportValidity();
+    return;
+  }
+  $('status').textContent = '';
+  const controls = [...$('compose').elements].filter((el) => !el.disabled);
+  for (const el of controls) el.disabled = true;
+  try {
+    if ((await (verification || configure())) === false) return;
+    const token = widget === undefined ? undefined : window.turnstile.getResponse(widget);
+    if (widget !== undefined && !token) throw new Error('turnstile');
+    const views = Number($('views').value);
+    const seconds = Number($('seconds').value);
+    const { key, ...payload } = await seal(message.value, $('password').value);
+    const result = await api('/api/notes', {
+      ...payload,
+      ttl: Number($('ttl').value),
+      views,
+      seconds,
+      token,
+    });
+    const locked = $('protect').checked;
+    $('compose').reset();
+    if (widget !== undefined) window.turnstile.remove(widget);
+    share(result, key, views, seconds, locked);
+  } catch (error) {
+    report(error);
+    if (widget !== undefined) window.turnstile.reset(widget);
+  } finally {
+    for (const el of controls) el.disabled = false;
+  }
+};
+
+let key;
+let packet;
+let stopReading;
+let disposed = false;
+function read(text, seconds, remaining) {
+  key = packet = null;
+  $('passphrase').value = '';
+  $('plain').textContent = text;
+  text = '';
+  const deadline = Date.now() + seconds * 1000;
+  const start = performance.now();
+  let interval;
+  function tick() {
+    const ms = Math.max(0, Math.min(deadline - Date.now(), seconds * 1000 - (performance.now() - start)));
+    $('bar').style.transform = 'scaleX(' + ms / (seconds * 1000) + ')';
+    const left = Math.ceil(ms / 1000);
+    $('timer').textContent = tr(left + ' 秒后焚毁', 'Burns in ' + left + 's');
+    if (!ms) stopReading?.();
+  }
+  stopReading = async () => {
+    stopReading = null;
+    clearInterval(interval);
+    document.removeEventListener('visibilitychange', tick);
+    refreshView = () => {};
+    $('plain').replaceChildren();
+    $('burn').disabled = true;
+    $('timer').textContent = '';
+    $('bar').style.transform = 'scaleX(0)';
+    $('guide').close();
+    try {
+      await burn(panel);
+    } finally {
+      done(
+        '密信已焚毁',
+        'Note burned',
+        remaining
+          ? '本页内容已清除。领取时链接还可使用 ' + remaining + ' 次。'
+          : '本页内容已清除，原链接已失效。',
+        remaining
+          ? 'This copy was cleared. At opening, ' + remaining + ' more views were available.'
+          : 'This copy was cleared and the link has expired.',
+      );
+    }
+  };
+  show('reader', tick);
+  document.addEventListener('visibilitychange', tick);
+  interval = setInterval(tick, 100);
+}
+$('burn').onclick = () => stopReading?.();
+
+async function decrypt(password) {
+  const { seconds, remaining } = packet;
+  const text = await unseal(packet, key, password);
+  if (!disposed) read(text, seconds, remaining);
+}
+
+$('unlock').onsubmit = async (event) => {
+  event.preventDefault();
+  const button = $('unlock').querySelector('button');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    await decrypt($('passphrase').value);
+  } catch {
+    $('passphrase').select();
+    $('status').textContent = tr(
+      '密码不正确或链接已损坏，请在此重试。',
+      'Wrong password or invalid link. Try again here.',
+    );
+  } finally {
+    button.disabled = false;
+  }
+};
+
+function receive(fragment) {
+  const match = /^([A-Za-z0-9_-]{21}[AQgw])\.([A-Za-z0-9_-]{43})$/.exec(fragment);
+  if (!match || !validKey(match[2])) {
+    done(
+      '链接不完整',
+      'Invalid link',
+      '请检查是否复制了包含 # 在内的完整链接。',
+      'Check that the link includes everything after #.',
+    );
+    return;
+  }
+  const id = match[1];
+  key = match[2];
+  show('sealed');
+  $('open').onclick = async () => {
+    if ($('open').disabled) return;
+    $('open').disabled = true;
+    $('status').textContent = '';
+    try {
+      const response = await api('/api/notes/' + id + '/open', {});
+      if (disposed) return;
+      packet = response;
+      history.replaceState(null, '', '/');
+      if (packet.salt !== null) {
+        show('unlock');
+        $('passphrase').focus();
+      } else {
+        await decrypt('');
+      }
+    } catch (error) {
+      if (error.message === 'gone') {
+        history.replaceState(null, '', '/');
+        done(
+          '密信已失效',
+          'Note unavailable',
+          '这封密信已被领取、已过期或不存在。',
+          'This note was already claimed, expired or does not exist.',
+        );
+      } else if (packet) {
+        key = packet = null;
+        done('无法解密', 'Cannot decrypt', '请向发件人索取新的密信链接。', 'Ask the sender for a new link.');
+      } else {
+        report(error);
+        $('open').disabled = false;
+      }
+    }
+  };
+}
+
+// Never restore a decrypted note from the browser's back/forward cache.
+window.addEventListener('pagehide', () => {
+  disposed = true;
+  packet = key = null;
+  $('plain').replaceChildren();
+  $('link').value = '';
+  $('compose').reset();
+  $('unlock').reset();
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
+window.addEventListener('hashchange', () => location.reload());
+
+if (!window.crypto?.subtle || !window.isSecureContext) {
+  done(
+    '需要安全连接',
+    'Secure context required',
+    '请使用 HTTPS 或本机回环地址。',
+    'Use HTTPS or a local loopback address.',
+  );
+} else if (location.hash) {
+  receive(location.hash.slice(1));
+} else {
+  show('compose');
+  configure();
+}
+
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  for (let i = 0; i < 36; i++) {
+    const spark = document.createElement('i');
+    spark.style.left = Math.random() * 94 + 2 + '%';
+    spark.style.top = Math.random() * 78 + 23 + '%';
+    spark.style.animationDelay = -Math.random() * 8 + 's';
+    spark.style.animationDuration = 4 + Math.random() * 4 + 's';
+    $('sparks').append(spark);
+  }
+}

@@ -25,7 +25,7 @@ export async function receive(fragment, attachments) {
     function tick() {
       if (expired) return;
       const left = Math.ceil(remainingMs() / 1000);
-      $('timer').textContent = tr(left + ' 秒后焚毁', 'Burns in ' + left + 's', 'あと' + left + '秒で消去');
+      $('timer').textContent = tr(left + ' 秒后焚毁', 'Burns in ' + left + 's');
       $('timer').classList.toggle('urgent', left <= 3);
       if ($('preview').open) $('previewTimer').textContent = $('timer').textContent;
       if (!left) return void stopReading?.();
@@ -37,6 +37,9 @@ export async function receive(fragment, attachments) {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', tick);
       expired = true;
+      // Keep the card in place during the burn after its contents are cleared.
+      const contents = $('contents');
+      contents.style.height = contents.offsetHeight + 'px';
       $('plain').replaceChildren();
       attachments.clear();
       document.documentElement.classList.remove('covered');
@@ -47,6 +50,7 @@ export async function receive(fragment, attachments) {
       try {
         await burn(panel);
       } finally {
+        contents.style.height = '';
         done(
           '密信已焚毁',
           'Note burned',
@@ -56,9 +60,6 @@ export async function receive(fragment, attachments) {
           remaining
             ? 'This copy was cleared. At opening, ' + remaining + ' more views were available.'
             : 'This copy was cleared and the link has expired.',
-          remaining
-            ? 'このページを消去しました。受け取り時点で残り' + remaining + '回でした。'
-            : 'このページを消去しました。リンクは無効です。',
         );
       }
     };

@@ -308,7 +308,7 @@ h2 svg {
 .editor,
 select,
 input:not(#protect, #shield),
-#contents {
+#plain {
   background: var(--inset);
   border-radius: 11px;
   border: 1px solid var(--line);
@@ -318,7 +318,7 @@ input:not(#protect, #shield),
 }
 .editor {
   position: relative;
-  padding: 15px 6px 8px 17px;
+  padding: 15px 6px 11px 17px;
 }
 .editor:focus-within,
 select:focus,
@@ -357,17 +357,22 @@ input {
   align-items: center;
 }
 .tools {
-  margin: 6px 8px 0 -5px;
-  gap: 10px;
+  margin-top: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .tools button {
-  gap: 5px;
-  min-height: 34px;
-  padding: 0 5px;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
   font-size: 14px;
-  color: #cac7cf;
-  border-radius: 6px;
+  color: #e6e3ea;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+}
+.tools button svg {
+  color: var(--orange);
 }
 .tools button:hover,
 .file-row button:hover,
@@ -384,6 +389,11 @@ input {
   font-variant-numeric: tabular-nums;
 }
 #counter {
+  display: block;
+  margin: 4px 10px 0 0;
+  text-align: right;
+}
+#capacity {
   margin-left: auto;
 }
 #dropHint {
@@ -402,12 +412,21 @@ input {
 }
 .file-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  overflow: auto;
+  scroll-padding: 6px;
+}
+.file-list:empty,
+#plain:empty {
+  display: none;
 }
 #draftFiles {
-  max-height: 160px;
-  overflow: auto;
-  padding-right: 9px;
+  margin-top: 12px;
+  max-height: 180px;
+}
+.file-row :focus-visible {
+  outline-offset: -1px;
 }
 .file-row {
   min-width: 0;
@@ -442,8 +461,8 @@ input {
   width: 78px;
   height: 64px;
 }
-#plain:not(:empty) + #receivedFiles:not(:empty) {
-  margin-top: 16px;
+#receivedFiles {
+  max-height: clamp(164px, 26svh, 312px);
 }
 .file-label {
   min-width: 0;
@@ -743,12 +762,15 @@ dialog p,
   display: none;
 }
 #contents {
-  padding: 16px;
-  line-height: 1.8;
-  height: clamp(180px, 32vh, 400px);
-  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 #plain {
+  padding: 16px;
+  line-height: 1.8;
+  max-height: clamp(160px, 32svh, 400px);
+  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -897,18 +919,24 @@ dialog p,
 }
 @media (max-width: 560px) {
   .tools {
-    gap: 3px;
+    gap: 7px;
+    margin-top: 10px;
   }
   .tools button {
     gap: 4px;
+    padding: 0 10px;
+    min-height: 40px;
     font-size: 13px;
   }
   #counter,
   #capacity {
     font-size: 11px;
   }
-  #contents {
+  #plain {
     padding: 12px;
+  }
+  #counter {
+    margin-right: 8px;
   }
   #fuse {
     margin-bottom: -14px;
@@ -1034,13 +1062,9 @@ dialog p,
   }
 }
 @media (max-width: 370px) {
-  .tools button span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
   .tools button {
     padding-inline: 7px;
-    font-size: 15px;
+    font-size: 12px;
   }
   .brand span,
   .settings label > span svg,

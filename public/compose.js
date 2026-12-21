@@ -24,13 +24,8 @@ export function compose(attachments) {
     $('tipText').textContent = tr(
       '按内容估算，' + seconds + ' 秒可能不够。',
       seconds + 's may be too short for this note.',
-      seconds + '秒では読み切れない可能性があります。',
     );
-    $('extend').textContent = tr(
-      '改为 ' + recommended + ' 秒',
-      'Use ' + recommended + 's',
-      recommended + '秒に変更',
-    );
+    $('extend').textContent = tr('改为 ' + recommended + ' 秒', 'Use ' + recommended + 's');
     $('extend').onclick = () => settings.setSeconds(recommended);
   }
 
@@ -57,7 +52,7 @@ export function compose(attachments) {
     message.setCustomValidity('');
     hint();
   };
-  $('editor').addEventListener('attachmentschange', hint);
+  $('draftFiles').addEventListener('attachmentschange', hint);
   $('seconds').addEventListener('change', hint);
   form.onsubmit = async (event) => {
     event.preventDefault();

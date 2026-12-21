@@ -42,15 +42,12 @@ for (const [name, text] of files) {
 console.log('UTF-8, whitespace, JSON and JavaScript syntax OK (' + files.size + ' text files)');
 if (build) {
   const html = files.get('public/index.html');
-  const { ja } = await import('../public/ja.js');
-  for (const [, label] of html.matchAll(/data-en="[^"]*"[^>]*>([^<]+)</g)) {
-    assert.ok(ja[label], 'Missing Japanese text: ' + label);
-  }
-  for (const [, label] of html.matchAll(
-    /(?:aria-label|placeholder)="([^"]+)" data-en-(?:label|placeholder)=/g,
-  )) {
-    assert.ok(ja[label], 'Missing Japanese label: ' + label);
-  }
+  const languages = html.match(/<select id="language"[^>]*>([\s\S]*?)<\/select>/)?.[1] ?? '';
+  assert.deepEqual(
+    [...languages.matchAll(/<option value="([^"]+)"/g)].map(([, value]) => value),
+    ['zh', 'en'],
+  );
+  assert.doesNotMatch(html, /data-en(?:-label|-placeholder)?=""/, 'Empty English translation');
   const pkg = JSON.parse(files.get('package.json'));
   const lock = JSON.parse(files.get('package-lock.json'));
   assert.equal(pkg.version, lock.version);

@@ -160,11 +160,7 @@ export function errorText(error, action, tr) {
   if (code === 'rate_limited') {
     const wait = error.retryAfter;
     return wait
-      ? tr(
-          '操作过于频繁，请在 ' + wait + ' 秒后再试。',
-          'Too many requests. Try again in ' + wait + 's.',
-          'リクエストが多すぎます。' + wait + '秒後にもう一度お試しください。',
-        )
+      ? tr('操作过于频繁，请在 ' + wait + ' 秒后再试。', 'Too many requests. Try again in ' + wait + 's.')
       : tr('请求已达上限，请稍后再试。', 'Request limit reached. Try again later.');
   }
   if (error.name === 'NotReadableError' || code === 'Invalid file name' || error.name === 'NotFoundError')

@@ -23,7 +23,7 @@
 
 ## 收发密信
 
-1. **写信**　输入文字、粘贴截图或拖入文件。可以只发附件，每封最多 **8 个，合计 5 MiB**。长文和附件会触发本地时长估算，是否延长由你决定。
+1. **写信**　在正文框下方点「图片」或「文件」添加附件，也可粘贴截图或拖入文件。可以只发附件，每封最多 **8 个，合计 5 MiB**。长文和附件会触发本地时长估算，是否延长由你决定。
 2. **发送**　可设置或生成随机密码。点击「生成密信链接」，等待加密、上传和保存确认。只分享**收件链接或二维码**，保留 `#` 后的 22 个字符。密码通过其他渠道发送。
 3. **管理**　离开前单独保存**管理链接**。点击「刷新状态」查看已领取和剩余次数，或点击「立即销毁」并确认。管理链接不能阅读正文，请勿转发。
 4. **阅读**　点击「确认阅读」，解密后引线开始燃烧。双指缩放、左右切图和切到后台都不会暂停计时。默认在切到后台时遮住正文和图片，拆封前可以关闭。
@@ -36,7 +36,7 @@
 
 > **打开链接不扣次数。** 领取密文时扣一次，输错密码可在当前页重试。最后一次领取后服务器删除记录。已领取不代表对方已读。销毁无法收回已领取的副本、下载或截图。
 
-顶部可切换中文、英文、日文，以及深色、浅色或跟随系统。手机支持系统分享时会显示「分享」按钮，也可直接复制链接。
+顶部可切换中文或英文，外观可选深色、浅色或跟随系统。手机支持系统分享时会显示「分享」按钮，也可直接复制链接。
 
 ## 部署到 Cloudflare
 
@@ -106,10 +106,10 @@ npm start
 
 **EmberNote** encrypts text, files and filenames in your browser. The default link allows **one view within one day**. The page clears **10 seconds after decryption**.
 
-1. Write a note or drop up to **8 files totaling 5 MiB**. Files can be sent alone. The browser suggests reading times for longer notes. Choose **Custom** for expiry (1 minute to 30 days), shared views (1–100) and the timer (1–3,600 seconds).
+1. Write a note, then choose **Image** or **File** below the text box. You can also paste a screenshot or drop up to **8 files totaling 5 MiB**. Files can be sent alone. The browser suggests reading times for longer notes. Choose **Custom** for expiry (1 minute to 30 days), shared views (1–100) and the timer (1–3,600 seconds).
 2. Set or generate an optional password. Select **Create secret link** and wait for upload and save confirmation. Share the full **recipient link** (22 characters after `#`) or its locally generated QR code. Use the system share sheet where available. Send the password separately.
 3. Save the **private management link** to check claims or revoke future access. Status updates only on request. Claims do not prove that a note was read. The last claim deletes the record. Revocation cannot recall delivered copies, downloads or screenshots.
-4. **Open note** uses one view. Retry a wrong password on the same page. Pinch to zoom or swipe to change images. Switching away hides the content by default. The timer keeps running. Choose English, Chinese or Japanese and a dark, light or system theme in the header.
+4. **Open note** uses one view. Retry a wrong password on the same page. Pinch to zoom or swipe to change images. Switching away hides the content by default. The timer keeps running. Choose English or Chinese and a dark, light or system theme in the header.
 
 ### Deploy to Workers
 

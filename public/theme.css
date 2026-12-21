@@ -31,15 +31,6 @@
     display: none;
   }
 }
-:lang(ja) :is(h1, h2) {
-  letter-spacing: 0;
-}
-:lang(ja) .settings label > span svg {
-  display: none;
-}
-:lang(ja) .intro p {
-  letter-spacing: 0;
-}
 
 :root[data-theme='light'] {
   color-scheme: light;

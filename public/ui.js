@@ -1,15 +1,11 @@
 import { errorText } from './transport.js';
-import { ja } from './ja.js';
 export const $ = (id) => document.getElementById(id);
 export const panel = $('panel');
 export const lifetime = new AbortController();
 let language = 'zh';
 let refreshView = () => {};
 let currentStatus;
-export const tr = (zh, en, jp) => {
-  if (language === 'ja') return jp ?? ja[zh] ?? en;
-  return language === 'en' ? en : zh;
-};
+export const tr = (zh, en) => (language === 'en' ? en : zh);
 const translations = [];
 for (const [source, attr] of [
   ['data-en', null],
@@ -29,7 +25,7 @@ for (const [source, attr] of [
 function translate(refresh) {
   document.documentElement.lang = tr('zh-CN', 'en');
   document.title = tr('烬信 EmberNote · 阅后即焚', 'EmberNote · Burn after reading');
-  $('langLabel').textContent = { zh: '简中', en: 'EN', ja: '日本語' }[language];
+  $('langLabel').textContent = tr('简中', 'EN');
   for (const update of translations) update();
   refresh();
   refreshView();
@@ -90,10 +86,10 @@ export function show(id, update = () => {}) {
   }
 }
 
-export function done(zh, en, why, reason, jpReason) {
+export function done(zh, en, why, reason) {
   show('gone', () => {
     $('outcome').textContent = tr(zh, en);
-    $('reason').textContent = tr(why, reason, jpReason);
+    $('reason').textContent = tr(why, reason);
   });
 }
 

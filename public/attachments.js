@@ -87,7 +87,7 @@ export function setupAttachments(tr) {
         draft.splice(index, 1);
         feedback('', '');
         render();
-        editor.dispatchEvent(new Event('attachmentschange'));
+        $('draftFiles').dispatchEvent(new Event('attachmentschange'));
       };
       remove.append(icon('close'));
       row.append(remove);
@@ -128,7 +128,7 @@ export function setupAttachments(tr) {
     }
     feedback('', '');
     draft.push(...files);
-    editor.dispatchEvent(new Event('attachmentschange'));
+    $('draftFiles').dispatchEvent(new Event('attachmentschange'));
     $('message').setCustomValidity('');
     render();
     $('draftFiles').scrollTop = $('draftFiles').scrollHeight;

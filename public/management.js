@@ -22,12 +22,8 @@ export function senderControls(fragment, initial, cleanup = () => {}) {
       .map((n) => String(n).padStart(2, '0'))
       .join(':');
     expiry.textContent = seconds
-      ? tr('有效期剩余 ', 'Expires in ', '有効期限まで ') + clock + ' · ' + expiry.title
-      : tr(
-          '有效期已结束，请刷新确认。',
-          'Time is up. Refresh to confirm.',
-          '期限が切れました。更新して確認してください。',
-        );
+      ? tr('有效期剩余 ', 'Expires in ') + clock + ' · ' + expiry.title
+      : tr('有效期已结束，请刷新确认。', 'Time is up. Refresh to confirm.');
     if (!seconds) clearInterval(interval);
   }
   function render() {
@@ -39,15 +35,7 @@ export function senderControls(fragment, initial, cleanup = () => {}) {
       tr(
         '已领取 ' + count + ' 次 · 剩余 ' + remaining + ' 次',
         'Claimed ' + count + ' · ' + remaining + ' remaining',
-        '受取済み ' + count + ' 回 · 残り ' + remaining + ' 回',
-      ) +
-      (initial
-        ? tr(
-            ' · 每次 ' + initial.seconds + ' 秒',
-            ' · ' + initial.seconds + 's per view',
-            ' · 各' + initial.seconds + '秒',
-          )
-        : '');
+      ) + (initial ? tr(' · 每次 ' + initial.seconds + ' 秒', ' · ' + initial.seconds + 's per view') : '');
     expiry.title = new Date(expiresAt).toLocaleString(document.documentElement.lang, {
       month: 'short',
       day: 'numeric',

@@ -1,0 +1,354 @@
+/* Composing and sending */
+#readingTip,
+#delivery > div,
+.recipient,
+.sender-actions,
+.sender h3,
+.secondary,
+.danger {
+  display: flex;
+  align-items: center;
+}
+#readingTip {
+  margin: -3px 0 14px;
+  padding: 8px 12px;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f9bb8f;
+  background: #ff86230d;
+  border: 1px solid #fa94432b;
+  border-radius: 10px;
+}
+#readingTip button {
+  flex: none;
+  margin-left: auto;
+  font-weight: 600;
+  padding: 5px;
+  color: #ff9c62;
+}
+#readingTip button:hover,
+.new-note:hover {
+  color: #ffd6be;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#delivery {
+  margin-top: 16px;
+  padding: 10px 0;
+  font-size: 14px;
+  color: #ffb281;
+  font-variant-numeric: tabular-nums;
+}
+#delivery > div {
+  justify-content: space-between;
+}
+#progress {
+  display: block;
+  margin-top: 9px;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: #39363c;
+  accent-color: var(--orange);
+  overflow: hidden;
+}
+#progress::-webkit-progress-bar {
+  background: #39363c;
+}
+#progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #ff5c20, #ffb66c);
+}
+#progress::-moz-progress-bar {
+  background: var(--orange);
+}
+#progress:indeterminate {
+  opacity: 0.55;
+}
+
+/* Only recipient material is rendered above the sender divider. */
+#share .head {
+  margin-bottom: 10px;
+}
+#share h2 svg {
+  color: #9be0bb;
+  width: 27px;
+  height: 27px;
+  background: #3b9d652e;
+  padding: 4px;
+  border-radius: 50%;
+}
+.new-note {
+  font-size: 14px;
+  color: #ffab75;
+}
+#share p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #bfbcc6;
+}
+#share #separate {
+  margin-top: 10px;
+  color: #ffc28f;
+}
+.recipient {
+  margin-top: 18px;
+  gap: 9px;
+}
+.recipient #link {
+  margin: 0;
+  min-width: 0;
+  line-height: 48px;
+  font-size: 15px;
+  color: #ece9e5;
+}
+.recipient #link:not(:focus) {
+  text-overflow: ellipsis;
+}
+.recipient .primary {
+  width: auto;
+  flex: none;
+  margin: 0;
+  padding: 0 16px;
+  min-height: 48px;
+  border-radius: 10px;
+  font-size: 15px;
+  gap: 7px;
+}
+.qr-panel {
+  margin: 22px 0;
+  padding: 16px;
+  display: grid;
+  align-items: center;
+  gap: clamp(14px, 2vw, 24px);
+  grid-template-columns: minmax(124px, 38%) 1fr;
+  background: #111114;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+#zoomQr {
+  cursor: zoom-in;
+  border-radius: 8px;
+}
+#qrDialog {
+  width: min(92vw, 470px);
+  text-align: center;
+}
+#largeQr {
+  margin: 18px auto;
+  max-width: min(100%, 55vh);
+}
+#closeQr {
+  margin: auto;
+  min-width: 110px;
+}
+#qr,
+#largeQr {
+  width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+  border-radius: 8px;
+}
+#share h3 {
+  color: #f6f4f3;
+  font-size: 17px;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.secondary,
+.danger {
+  min-height: 41px;
+  padding: 0 13px;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1.35;
+  gap: 7px;
+  border-radius: 9px;
+  background: #26252b;
+  border: 1px solid #414148;
+  color: #e9e7ec;
+}
+.secondary:hover {
+  background: #333138;
+  border-color: #5f5a64;
+}
+.share-actions,
+#passwordTools,
+.shield-choice {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#passwordTools {
+  justify-content: space-between;
+}
+#passwordTools button,
+#copyGenerated {
+  color: #ffb180;
+  min-height: 32px;
+  font-size: 14px;
+}
+#passwordTools button:hover,
+#copyGenerated:hover {
+  text-decoration: underline;
+}
+#copyGenerated {
+  margin-inline-start: 4px;
+}
+.shield-choice {
+  justify-content: center;
+  margin: 18px auto 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+#shield {
+  accent-color: var(--orange);
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  cursor: pointer;
+}
+.covered #contents,
+.covered #preview :is(.gallery-stage, #filename) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.expiry {
+  font-variant-numeric: tabular-nums;
+}
+#share .expiry,
+#managementExpiry {
+  font-size: 13px;
+  color: var(--muted);
+}
+#managementSummary {
+  margin-top: 20px;
+  font-weight: 600;
+}
+#manageRefresh {
+  margin: 20px auto 0;
+}
+#manageRevoke {
+  margin-top: 12px;
+}
+.sender-actions {
+  flex-wrap: wrap;
+}
+.sender-actions button {
+  flex: auto;
+}
+.sender {
+  padding-top: 19px;
+  border-top: 1px solid #39383f;
+}
+#share .sender h3 {
+  gap: 6px;
+  font-size: 15px;
+}
+.sender h3 svg {
+  color: var(--muted);
+  width: 17px;
+}
+.sender-actions {
+  gap: 11px;
+  margin-top: 13px;
+}
+.danger {
+  color: #ff977c;
+  border-color: #a354424f;
+  background: #fa52220e;
+}
+.danger:hover {
+  color: #ffb09c;
+  background: #fa522223;
+}
+#privateLink {
+  color: #ffb19d;
+  font-size: 13px;
+}
+#revokeDialog {
+  width: min(92vw, 425px);
+}
+#revokeDialog p {
+  margin-top: 12px;
+}
+#revokeDialog .primary {
+  background: #dc4627;
+}
+@media (max-width: 560px) {
+  .qr-panel {
+    gap: 12px;
+    padding: 12px;
+    grid-template-columns: minmax(114px, 42%) 1fr;
+    margin: 17px 0;
+  }
+  #share p,
+  .new-note,
+  .secondary,
+  .danger {
+    font-size: 13px;
+  }
+  #share h3 {
+    font-size: 16px;
+  }
+  .recipient .primary,
+  .secondary,
+  .danger {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .recipient #link {
+    font-size: 14px;
+    padding: 0 10px;
+  }
+  #readingTip {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .sender-actions button {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+  }
+  .sender-actions {
+    gap: 7px;
+  }
+  .sender-actions svg {
+    display: none;
+  }
+  #passwordTools button {
+    font-size: 13px;
+  }
+  .sender {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 370px) {
+  .qr-panel {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  #zoomQr {
+    width: 164px;
+    margin: auto;
+  }
+  .share-actions {
+    justify-content: center;
+  }
+  #share .head {
+    flex-wrap: wrap;
+  }
+  .sender-actions {
+    gap: 6px;
+  }
+  .sender-actions button {
+    padding: 6px;
+  }
+  #copyManager {
+    flex-basis: 100%;
+  }
+}

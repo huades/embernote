@@ -28,3 +28,12 @@ CREATE TABLE IF NOT EXISTS note_parts (
   content TEXT NOT NULL,
   PRIMARY KEY (note_id, part)
 );
+
+-- Short links share a primary key across formats. SQLite's TEXT affinity
+-- preserves bound BLOBs, so existing v2 parts need no migration. The presence
+-- of a revocation digest identifies v3. No management secret is stored.
+CREATE TABLE IF NOT EXISTS note_revocations (
+  note_id TEXT PRIMARY KEY NOT NULL REFERENCES notes_v2(id) ON DELETE CASCADE,
+  revoke_hash TEXT NOT NULL,
+  views INTEGER NOT NULL CHECK (views BETWEEN 1 AND 100)
+) WITHOUT ROWID;

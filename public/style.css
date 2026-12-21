@@ -307,7 +307,7 @@ h2 svg {
 }
 .editor,
 select,
-input:not(#protect),
+input:not(#protect, #shield),
 #contents {
   background: var(--inset);
   border-radius: 11px;
@@ -322,7 +322,7 @@ input:not(#protect),
 }
 .editor:focus-within,
 select:focus,
-input:not(#protect):focus {
+input:not(#protect, #shield):focus {
   outline: none;
   border-color: #ef814d;
   box-shadow: 0 0 0 3px #ff6d2418;
@@ -545,7 +545,7 @@ select:hover {
 #protect:checked::before {
   transform: translateX(17px);
 }
-input:not(#protect) {
+input:not(#protect, #shield) {
   width: 100%;
   margin-top: 12px;
   height: 48px;
@@ -721,7 +721,7 @@ dialog p,
 .result .primary {
   margin-top: 25px;
 }
-.result input:not(#protect) {
+.result input:not(#protect, #shield) {
   margin-top: 22px;
 }
 .again {

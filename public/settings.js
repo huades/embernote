@@ -1,3 +1,22 @@
+import { policies } from './protocol.js';
+
+// Count CJK characters and words separately. This deliberately avoids sending
+// text to a third party and is only a suggestion, never an automatic override.
+export function suggestedTime(text, files, selected = 0) {
+  const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
+  const characters = text.match(cjk)?.length || 0;
+  const words = text.replace(cjk, ' ').match(/[\p{L}\p{N}]+/gu)?.length || 0;
+  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+  const reading = Math.max(characters / 5 + words / 3, text.trim().length / 24);
+  const handling = files.length * 6 + (bytes >= 1024 * 1024 ? 12 : 0);
+  if (selected >= reading + handling && selected > 0) return selected;
+  return (
+    [10, 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 3600].find(
+      (seconds) => seconds >= reading + handling,
+    ) || 3600
+  );
+}
+
 // Values stored in the three selects are always API units (seconds or claims).
 export function setupSettings(tr) {
   const $ = (id) => document.getElementById(id);
@@ -5,9 +24,9 @@ export function setupSettings(tr) {
   const amount = $('amount');
   const unit = $('unit');
   const controls = {
-    ttl: { max: 2592000, factors: [60, 3600, 86400] },
-    seconds: { max: 3600, factors: [1, 60] },
-    views: { max: 100, factors: [1] },
+    ttl: { ...policies.ttl, factors: [60, 3600, 86400] },
+    seconds: { ...policies.seconds, factors: [1, 60] },
+    views: { ...policies.views, factors: [1] },
   };
   const labels = {
     1: ['秒', 'sec'],
@@ -69,21 +88,24 @@ export function setupSettings(tr) {
     const scale = Number(unit.value);
     const count = amount.valueAsNumber;
     if (!Number.isSafeInteger(count) || count < 1 || count * scale > controls[current.id].max) return;
-    const value = String(count * scale);
-    const existing = custom.get(current.id);
-    if (existing) {
-      existing.option.remove();
-      custom.delete(current.id);
-    }
-    if (![...current.options].some((option) => option.value === value)) {
-      const option = new Option('', value);
-      current.add(option, current.options.length - 1);
-      custom.set(current.id, { option, scale });
-      refresh();
-    }
-    current.value = value;
-    current.dispatchEvent(new Event('change'));
+    apply(current, count * scale, scale);
     dialog.close();
   };
-  return refresh;
+  function apply(select, number, scale) {
+    const value = String(number);
+    const existing = custom.get(select.id);
+    if (existing) {
+      existing.option.remove();
+      custom.delete(select.id);
+    }
+    if (![...select.options].some((option) => option.value === value)) {
+      const option = new Option('', value);
+      select.add(option, select.options.length - 1);
+      custom.set(select.id, { option, scale });
+      refresh();
+    }
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  }
+  return { refresh, setSeconds: (seconds) => apply($('seconds'), seconds, seconds % 60 ? 1 : 60) };
 }

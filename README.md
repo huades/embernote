@@ -18,14 +18,15 @@
     <img src="./docs/demo.webp" width="100%" alt="烬信实录，从撰写带附件的密信到确认阅读、引线燃尽和密信焚毁">
   </picture>
   <br>
-  <sub>演示 5 秒，默认 10 秒 · <a href="./docs/preview.webp">撰写截图</a> · <a href="./docs/fuse.webp">阅读截图</a></sub>
+  <sub>演示 5 秒，默认 10 秒 · <a href="./docs/preview.webp">深色</a> · <a href="./docs/light.webp">浅色与时长提醒</a> · <a href="./docs/fuse.webp">阅读与焚毁</a></sub>
 </p>
 
 ## 收发密信
 
-1. **写信**　无需注册。输入文字、粘贴截图或拖入文件。可以只发附件，每封最多 **8 个，合计 5 MiB**。
-2. **分享**　选好阅读条件，点击「生成密信链接」→「复制链接」。保留 `#` 后的 22 个字符，密码请另行发送。
-3. **阅读**　点击「确认阅读」，解密后引线开始燃烧。放大图片不会暂停计时，也可点击「立即焚毁本页」。
+1. **写信**　输入文字、粘贴截图或拖入文件。可以只发附件，每封最多 **8 个，合计 5 MiB**。长文和附件会触发本地时长估算，是否延长由你决定。
+2. **发送**　可设置或生成随机密码。点击「生成密信链接」，等待加密、上传和保存确认。只分享**收件链接或二维码**，保留 `#` 后的 22 个字符。密码通过其他渠道发送。
+3. **管理**　离开前单独保存**管理链接**。点击「刷新状态」查看已领取和剩余次数，或点击「立即销毁」并确认。管理链接不能阅读正文，请勿转发。
+4. **阅读**　点击「确认阅读」，解密后引线开始燃烧。双指缩放、左右切图和切到后台都不会暂停计时。默认在切到后台时遮住正文和图片，拆封前可以关闭。
 
 | 设置 | 默认 | 自定义范围 |
 | --- | --- | --- |
@@ -33,11 +34,13 @@
 | 阅读次数 | **1 次** | 1–100 次 |
 | 倒计时 | **10 秒** | 1–3600 秒 |
 
-> **打开链接不扣次数。** 所有收件人共用阅读次数，领取密文时扣一次，最后一次领取后服务器删除记录。密码输错可在当前页重试，请勿刷新。页面焚毁后，已下载的文件和截图仍会保留。
+> **打开链接不扣次数。** 领取密文时扣一次，输错密码可在当前页重试。最后一次领取后服务器删除记录。已领取不代表对方已读。销毁无法收回已领取的副本、下载或截图。
+
+顶部可切换中文、英文、日文，以及深色、浅色或跟随系统。手机支持系统分享时会显示「分享」按钮，也可直接复制链接。
 
 ## 部署到 Cloudflare
 
-推荐 **Workers**。文字和附件共用自动配置的 `NOTES` 存储，无需手动绑定数据库或填写环境变量。
+推荐 **Workers**。文字和附件共用自动配置的 `NOTES`，限流规则随仓库部署，无需手动绑定数据库或填写环境变量。原站升级保留存储即可，旧链接继续可用。
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/huades/embernote)
 
@@ -56,7 +59,7 @@
 | Deploy command | `npm run deploy` |
 | Output directory | 留空 |
 
-**验证部署**　访问 `*.workers.dev` 站点的 `/api/config`，默认应返回 `{"siteKey":""}`。用默认设置发一封带图密信，在新标签页确认阅读。10 秒后图片和正文应一起消失，再次领取应提示失效。
+**验证部署**　访问 `*.workers.dev` 站点的 `/api/config`，默认应返回 `{"siteKey":""}`。发一封可领取 3 次的带图密信，在新标签页领取。默认 10 秒后内容应清空。在发件页刷新应剩 2 次，确认销毁后再次领取应提示失效。
 
 <details>
 <summary><strong>使用 Pages 和 D1</strong></summary>
@@ -80,9 +83,11 @@ Workers 和 Pages 各自保存数据。切换平台时请保留原站点和存�
 </details>
 
 <details>
-<summary><strong>加密与数据清理</strong></summary>
+<summary><strong>隐私、限流与数据清理</strong></summary>
 
-- **隐私**　浏览器用 AES-256-GCM 加密正文、附件、文件名和类型。接口可见密文大小、时间和次数设置。链接中 [`#` 后的部分](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)用于生成密钥，应用不会将它或密码发给接口。未设密码时，拿到完整链接的人都能在有效期和剩余次数内领取。
+- **加密**　浏览器用 AES-256-GCM 加密正文、附件、文件名和类型。收件链接中 [`#` 后的部分](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)用于生成密钥，应用不会将它或密码发给接口。二维码使用本地 [uqr](./public/vendor/uqr.LICENSE.txt) 生成。未设密码时，完整链接或二维码即可领取。
+- **管理**　服务端保存二进制密文、加密参数、时限、次数和管理凭证摘要。仅主动刷新或确认销毁时提交管理凭证。有效期由页面本地倒数。网络中断可能已扣次数，应用不会自动重新领取。
+- **频率**　同一来源每分钟创建 10 次、领取 60 次、查询与销毁合计 20 次。Workers 按 [Cloudflare 节点近似计数](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)，Pages 和本地按运行实例计数。共享网络可能共用额度。遇到 429 请按提示等待。高流量站点可启用 Turnstile，并在 Dashboard 查看实际用量。
 - **过期与清理**　链接到期立即停止领取。Workers 定时清理，Pages 在领取和新建时清理过期记录。存储服务的恢复历史中可能仍有密文。
 
 </details>
@@ -101,9 +106,10 @@ npm start
 
 **EmberNote** encrypts text, files and filenames in your browser. The default link allows **one view within one day**. The page clears **10 seconds after decryption**.
 
-1. Write a note, paste a screenshot or drop up to **8 files totaling 5 MiB**. Files can be sent on their own.
-2. Choose **Custom** to set expiry (1 minute to 30 days), shared views (1–100) or the timer (1–3,600 seconds). Select **Create secret link → Copy link**. Keep all 22 characters after `#` and send any password separately.
-3. Select **Open note** to use one view. The server deletes the record on the last claim. Retry a wrong password on the same page. The timer continues during image previews. Downloads and screenshots remain on your device.
+1. Write a note or drop up to **8 files totaling 5 MiB**. Files can be sent alone. The browser suggests reading times for longer notes. Choose **Custom** for expiry (1 minute to 30 days), shared views (1–100) and the timer (1–3,600 seconds).
+2. Set or generate an optional password. Select **Create secret link** and wait for upload and save confirmation. Share the full **recipient link** (22 characters after `#`) or its locally generated QR code. Use the system share sheet where available. Send the password separately.
+3. Save the **private management link** to check claims or revoke future access. Status updates only on request. Claims do not prove that a note was read. The last claim deletes the record. Revocation cannot recall delivered copies, downloads or screenshots.
+4. **Open note** uses one view. Retry a wrong password on the same page. Pinch to zoom or swipe to change images. Switching away hides the content by default. The timer keeps running. Choose English, Chinese or Japanese and a dark, light or system theme in the header.
 
 ### Deploy to Workers
 
@@ -111,7 +117,9 @@ npm start
 
 1. Authorize and select the repo. Name the Worker `embernote` and use the repository root. Set **Build command** to `npm run build` and **Deploy command** to `npm run deploy`. Leave output and variables blank. Choose **Save and Deploy**. Cloudflare provisions `NOTES` for messages and files.
 2. In **Settings → Build → Branch control**, set the production branch to `main`. Pushes and merges trigger deployments. Check the commit under **Deployments**.
-3. Visit `/api/config` on your `*.workers.dev` or `*.pages.dev` site. Expect `{"siteKey":""}` by default. Send an image, read it in a new tab and check that a second claim fails. If the API returns HTML, deploy from the repo root and remove any `--assets` override.
+3. Visit `/api/config` on your `*.workers.dev` or `*.pages.dev` site. Expect `{"siteKey":""}` by default. Send an image with 3 views, claim it once, refresh the sender status and check for 2 remaining. Revoke access and verify the link no longer works. If the API returns HTML, deploy from the repo root and remove any `--assets` override.
+
+Keep the existing storage when upgrading. Binary ciphertext, encryption parameters, limits and a management credential digest are stored server-side. The recipient fragment and password stay out of API requests. The client never retries a claim automatically. Per-source thresholds per minute are 10 creates, 60 claims and 20 combined status checks and revocations. [Workers counters](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) are approximate per location. Pages uses per-instance counters.
 
 <details>
 <summary><strong>Pages, custom domains and Turnstile</strong></summary>

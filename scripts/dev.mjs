@@ -50,7 +50,7 @@ createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       const request = new Request(url, {
         method: req.method,
-        headers: req.headers,
+        headers: { ...req.headers, 'cf-connecting-ip': req.socket.remoteAddress },
         body: readOnly ? undefined : req.iterator({ destroyOnReturn: false }),
         duplex: 'half',
       });

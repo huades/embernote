@@ -1,4 +1,6 @@
-import { MAX_FILES, MAX_FILE_BYTES } from './crypto.js';
+import { MAX_FILES, MAX_FILE_BYTES } from './protocol.js';
+import { feedback } from './ui.js';
+import { setupGallery } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp']);
@@ -20,6 +22,7 @@ function size(bytes) {
 export function setupAttachments(tr) {
   const editor = $('editor');
   const preview = $('preview');
+  const gallery = setupGallery(tr);
   const draft = [];
   let received = [];
   const urls = new Set();
@@ -31,16 +34,14 @@ export function setupAttachments(tr) {
   };
 
   function release() {
-    if (preview.open) preview.close();
-    $('fullImage').removeAttribute('src');
-    $('filename').textContent = '';
+    gallery.close();
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     $('draftFiles').replaceChildren();
     $('receivedFiles').replaceChildren();
   }
 
-  function card(file, index, outgoing) {
+  function card(file, index, outgoing, pictures) {
     const row = document.createElement('div');
     row.className = 'file-row';
     const title = file.name.replace(/[\u202a-\u202e\u2066-\u2069]/gi, '');
@@ -57,22 +58,24 @@ export function setupAttachments(tr) {
     info.append(icon('file'), header);
     if (picture) {
       info.type = 'button';
-      const src = objectUrl(file);
+      const entry = { file, title };
+      pictures.push(entry);
       const img = document.createElement('img');
       img.alt = '';
-      img.src = src;
       img.onerror = () => {
+        entry.failed = true;
         img.replaceWith(icon('file'));
         info.disabled = true;
       };
+      img.src = objectUrl(file);
       info.firstChild.replaceWith(img);
       info.setAttribute('aria-label', tr('预览 ', 'Preview ') + title);
-      info.onclick = () => {
-        $('filename').textContent = title;
-        $('fullImage').src = src;
-        $('previewTimer').textContent = outgoing ? '' : $('timer').textContent;
-        preview.showModal();
-      };
+      info.onclick = () =>
+        gallery.open(
+          pictures.filter((item) => !item.failed),
+          entry,
+          outgoing,
+        );
     }
     row.append(info);
     if (outgoing) {
@@ -80,9 +83,11 @@ export function setupAttachments(tr) {
       remove.type = 'button';
       remove.setAttribute('aria-label', tr('移除 ', 'Remove ') + title);
       remove.onclick = () => {
+        if ($('generate').disabled) return;
         draft.splice(index, 1);
-        $('status').textContent = '';
+        feedback('', '');
         render();
+        editor.dispatchEvent(new Event('attachmentschange'));
       };
       remove.append(icon('close'));
       row.append(remove);
@@ -99,27 +104,31 @@ export function setupAttachments(tr) {
     return row;
   }
 
+  function renderList(id, files, outgoing) {
+    const pictures = [];
+    $(id).append(...files.map((file, index) => card(file, index, outgoing, pictures)));
+  }
+
   function render() {
     release();
     $('capacity').textContent = draft.length ? size(total()) + ' / 5 MiB' : '≤ 5 MiB';
-    $('draftFiles').append(...draft.map((f, i) => card(f, i, true)));
-    $('receivedFiles').append(...received.map((f, i) => card(f, i, false)));
+    renderList('draftFiles', draft, true);
+    renderList('receivedFiles', received, false);
   }
 
   function add(files) {
     if (files.length === 0 || $('generate').disabled || $('compose').hidden) return;
-    let error = '';
     if (files.length + draft.length > MAX_FILES) {
-      error = tr('每封密信最多添加 8 个附件。', 'Up to 8 attachments per note.');
+      return feedback('每封密信最多添加 8 个附件。', 'Up to 8 attachments per note.');
     } else if (files.reduce((n, file) => n + file.size, total()) > MAX_FILE_BYTES) {
-      error = tr(
+      return feedback(
         '附件合计不能超过 5 MiB。请移除文件或压缩后重试。',
         'Attachments exceed 5 MiB. Remove or compress files first.',
       );
     }
-    $('status').textContent = error;
-    if (error) return;
+    feedback('', '');
     draft.push(...files);
+    editor.dispatchEvent(new Event('attachmentschange'));
     $('message').setCustomValidity('');
     render();
     $('draftFiles').scrollTop = $('draftFiles').scrollHeight;
@@ -135,14 +144,6 @@ export function setupAttachments(tr) {
       $(picker).value = '';
     };
   }
-  $('closePreview').onclick = () => preview.close();
-  preview.onclick = (event) => {
-    if (event.target === preview) preview.close();
-  };
-  preview.onclose = () => {
-    $('fullImage').removeAttribute('src');
-    $('filename').textContent = '';
-  };
   document.addEventListener('paste', (event) => {
     if ($('compose').hidden || $('guide').open || $('customDialog').open || preview.open) return;
     const files = [...event.clipboardData.files];
@@ -176,7 +177,6 @@ export function setupAttachments(tr) {
       release();
       draft.length = 0;
       received = [];
-      $('previewTimer').textContent = '';
       $('images').value = $('files').value = '';
     },
   };

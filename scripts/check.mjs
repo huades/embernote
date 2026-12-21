@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -21,7 +21,8 @@ function checkTree(relative) {
     if (extname(file) !== '.webp') files.set(file, source(file));
   }
 }
-for (const folder of ['public', 'functions', 'cloudflare', 'tests', 'scripts', 'docs']) checkTree(folder);
+for (const folder of ['public', 'functions', 'cloudflare', 'server', 'tests', 'scripts', 'docs'])
+  checkTree(folder);
 for (const name of [
   'schema.sql',
   'README.md',
@@ -41,10 +42,31 @@ for (const [name, text] of files) {
 console.log('UTF-8, whitespace, JSON and JavaScript syntax OK (' + files.size + ' text files)');
 if (build) {
   const html = files.get('public/index.html');
+  const { ja } = await import('../public/ja.js');
+  for (const [, label] of html.matchAll(/data-en="[^"]*"[^>]*>([^<]+)</g)) {
+    assert.ok(ja[label], 'Missing Japanese text: ' + label);
+  }
+  for (const [, label] of html.matchAll(
+    /(?:aria-label|placeholder)="([^"]+)" data-en-(?:label|placeholder)=/g,
+  )) {
+    assert.ok(ja[label], 'Missing Japanese label: ' + label);
+  }
+  const pkg = JSON.parse(files.get('package.json'));
+  const lock = JSON.parse(files.get('package-lock.json'));
+  assert.equal(pkg.version, lock.version);
+  assert.equal(pkg.version, lock.packages[''].version);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'Duplicate HTML id');
-  for (const file of ['app.js', 'settings.js', 'attachments.js']) {
-    for (const [, id] of files.get('public/' + file).matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
+  for (const [file, content] of files) {
+    if (!/\.[cm]?js$/.test(file)) continue;
+    for (const [, relative] of content.matchAll(/\bfrom\s*['"](\.[^'"]+)['"]/g)) {
+      assert.ok(
+        files.has(posix.join(posix.dirname(file), relative)),
+        'Missing module: ' + file + ' → ' + relative,
+      );
+    }
+    if (!file.startsWith('public/')) continue;
+    for (const [, id] of content.matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
       assert.ok(ids.includes(id), 'Missing DOM element: ' + id);
     }
   }
@@ -63,7 +85,17 @@ if (build) {
   assert.match(config, /"name"\s*:\s*"NOTES"/, 'Missing Worker storage binding');
   assert.match(config, /"new_sqlite_classes"\s*:\s*\[\s*"SecretNote"/, 'Missing SQLite migration');
   assert.ok(files.has('cloudflare/worker.mjs'));
-  for (const file of ['crypto.js', 'burn.js', 'fuse.js', 'settings.js', 'attachments.js'])
+  assert.ok(files.has('public/vendor/uqr.LICENSE.txt'));
+  await import('../functions/api/[[path]].js');
+  for (const file of [
+    'crypto.js',
+    'burn.js',
+    'fuse.js',
+    'settings.js',
+    'protocol.js',
+    'qr.js',
+    'transport.js',
+  ])
     await import('../public/' + file);
   console.log('Assets, DOM references, imports, Worker and Pages routes OK. Output: public/');
 }

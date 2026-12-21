@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b0b0f">
   <meta name="description" content="烬信 EmberNote · 用加密链接分享密信，阅读后自动焚毁。">
   <title>烬信 EmberNote · 阅后即焚</title>
   <link rel="icon" href="/flame.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/delivery.css">
+  <link rel="stylesheet" href="/gallery.css">
+  <link rel="stylesheet" href="/theme.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -18,9 +21,22 @@
       <button id="help" aria-label="使用说明" data-en-label="How it works">
         <svg><use href="/icons.svg#help"/></svg><span data-en="How it works">使用说明</span>
       </button>
-      <button id="language" aria-label="Switch to English">
-        <svg><use href="/icons.svg#world"/></svg><span data-en="中文">EN</span>
-      </button>
+      <label class="preference">
+        <svg><use id="themeIcon" href="/icons.svg#dark"/></svg>
+        <select id="theme" aria-label="外观" data-en-label="Appearance">
+          <option value="dark" data-en="Dark">深色</option>
+          <option value="light" data-en="Light">浅色</option>
+          <option value="system" data-en="System">跟随系统</option>
+        </select>
+      </label>
+      <label class="preference">
+        <svg><use href="/icons.svg#world"/></svg><span id="langLabel">简中</span>
+        <select id="language" aria-label="语言" data-en-label="Language">
+          <option value="zh" lang="zh-CN">简体中文</option>
+          <option value="en" lang="en">English</option>
+          <option value="ja" lang="ja">日本語</option>
+        </select>
+      </label>
       <a class="github" href="https://github.com/huades/embernote" aria-label="GitHub repository" target="_blank" rel="noopener noreferrer">
         <svg><use href="/icons.svg#github"/></svg>
       </a>
@@ -91,29 +107,80 @@
             <svg class="arrow"><use href="/icons.svg#down"/></svg>
           </label>
         </div>
+        <div id="readingTip" hidden>
+          <svg aria-hidden="true"><use href="/icons.svg#time"/></svg>
+          <span id="tipText"></span>
+          <button type="button" id="extend"></button>
+        </div>
         <label class="protect">
           <svg><use href="/icons.svg#lock"/></svg><span data-en="Password protection">密码保护</span>
           <input id="protect" type="checkbox" role="switch">
         </label>
         <input hidden disabled type="password" id="password" placeholder="设置密码，请通过另一渠道告知收件人" data-en-placeholder="Choose a password and send it separately" aria-label="设置密码" data-en-label="Set password" autocomplete="new-password" maxlength="256" required>
+        <div id="passwordTools" hidden>
+          <button type="button" id="randomPassword" data-en="Generate password">生成随机密码</button>
+          <button type="button" id="showPassword" data-en="Show">显示</button>
+          <button type="button" id="copyPassword" data-en="Copy password">复制密码</button>
+        </div>
         <div id="challenge" hidden></div>
         <button class="primary" type="submit" id="generate"><svg><use href="/icons.svg#link"/></svg><span data-en="Create secret link">生成密信链接</span></button>
+        <div id="delivery" hidden>
+          <div><label id="stage" for="progress" role="status"></label><span id="percent"></span></div>
+          <progress id="progress" max="100"></progress>
+        </div>
       </form>
 
-      <section id="share" class="result" hidden>
-        <svg class="mark"><use href="/icons.svg#check"/></svg>
-        <h2 data-en="Your link is ready">密信链接已生成</h2>
+      <section id="share" hidden>
+        <div class="head">
+          <h2><svg><use href="/icons.svg#check"/></svg><span data-en="Your note is ready">密信已生成</span></h2>
+          <a href="/" class="new-note" data-en="Write another">再写一封</a>
+        </div>
         <p id="summary"></p>
-        <input id="link" aria-label="密信链接" data-en-label="Secret link" readonly spellcheck="false">
-        <button class="primary" id="copy"><svg><use href="/icons.svg#copy"/></svg><span data-en="Copy link">复制链接</span></button>
-        <p class="hint" id="separate" data-en="Share the password through a different channel.">请通过其他渠道单独发送密码。</p>
-        <a href="/" class="again" data-en="Write another note">再写一封</a>
+        <p class="expiry" id="expiry"></p>
+        <div class="recipient">
+          <input id="link" aria-label="收件链接" data-en-label="Recipient link" readonly spellcheck="false">
+          <button class="primary" id="copy"><svg><use href="/icons.svg#copy"/></svg><span data-en="Copy link">复制链接</span></button>
+        </div>
+        <p id="separate" hidden><span data-en="Send the password separately.">请通过其他渠道单独发送密码。</span> <button id="copyGenerated" hidden data-en="Copy password">复制密码</button></p>
+        <div id="qrPanel" class="qr-panel">
+          <button id="zoomQr" aria-label="放大收件二维码" data-en-label="Enlarge recipient QR code"><canvas id="qr" aria-hidden="true"></canvas></button>
+          <div>
+            <h3 data-en="Scan to open">扫码收信</h3>
+            <p data-en="The QR code contains the same private link. Only share it with your recipient.">二维码与收件链接等效。请仅分享给收件人。</p>
+            <div class="share-actions">
+              <button class="secondary" id="saveQr"><svg><use href="/icons.svg#download"/></svg><span data-en="Save QR code">保存二维码</span></button>
+              <button class="secondary" id="nativeShare" hidden><svg><use href="/icons.svg#share"/></svg><span data-en="Share">分享</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="sender">
+          <h3><svg><use href="/icons.svg#lock"/></svg><span data-en="Sender only">仅限发件人</span></h3>
+          <p data-en="Keep the management link private. Use it to check views or revoke access.">请自行保管管理链接，可查询领取次数或销毁密信。不要发给收件人。</p>
+          <div class="sender-actions">
+            <button id="copyManager" class="secondary"><svg><use href="/icons.svg#copy"/></svg><span data-en="Copy private link">复制管理链接</span></button>
+            <button id="refreshStatus" class="secondary"><svg><use href="/icons.svg#refresh"/></svg><span data-en="Refresh">刷新状态</span></button>
+            <button id="revoke" class="danger"><svg><use href="/icons.svg#flame"/></svg><span data-en="Revoke now">立即销毁</span></button>
+          </div>
+          <input id="privateLink" hidden readonly autocomplete="off" spellcheck="false" aria-label="发件人专用，请手动复制" data-en-label="Private sender data for manual copying">
+        </div>
+      </section>
+
+      <section id="manage" class="result" hidden>
+        <svg class="mark"><use href="/icons.svg#flame"/></svg>
+        <h2 data-en="Manage note">管理密信</h2>
+        <p data-en="Only the sender should have this link. Refresh to check claims. This link cannot open the note.">这是发件人的专用链接。点击刷新查询领取情况，此链接无法查看密信内容。</p>
+        <p id="managementSummary" hidden></p>
+        <p class="expiry" id="managementExpiry" hidden></p>
+        <button id="manageRefresh" class="secondary"><svg><use href="/icons.svg#refresh"/></svg><span data-en="Refresh status">刷新状态</span></button>
+        <button class="primary" id="manageRevoke" data-en="Revoke access">销毁这封密信</button>
+        <a href="/" class="again" data-en="Return home">返回首页</a>
       </section>
 
       <section id="sealed" class="result" hidden>
         <svg class="mark"><use href="/icons.svg#mail"/></svg>
         <h2 data-en="You have a secret note">你收到了一封密信</h2>
         <p data-en="Opening uses one view. If a password is needed, you can retry on this page. The timer starts after decryption.">确认后将消耗一次阅读机会。如需密码，可在本页重试。解密后开始焚毁倒计时。</p>
+        <label class="shield-choice"><input type="checkbox" id="shield" checked><span data-en="Hide the note when switching away">切到后台时遮住正文和图片</span></label>
         <button class="primary" id="open" data-en="Open note">确认阅读</button>
       </section>
 
@@ -150,7 +217,7 @@
   </main>
   <footer>
     <svg><use href="/icons.svg#shield"/></svg>
-    <span data-en="Your browser encrypts the message. The server stores only ciphertext.">密信在浏览器本地加密，服务器仅保存密文</span>
+    <span data-en="Text and attachments are encrypted in your browser.">正文与附件在浏览器本地加密</span>
   </footer>
 
   <dialog id="customDialog" aria-labelledby="customTitle">
@@ -168,6 +235,19 @@
       </div>
     </form>
   </dialog>
+  <dialog id="qrDialog" aria-labelledby="qrTitle">
+    <h2 id="qrTitle" data-en="Scan to open">扫码收信</h2>
+    <canvas id="largeQr" role="img" aria-label="收件二维码" data-en-label="Recipient QR code"></canvas>
+    <button id="closeQr" class="secondary" data-en="Close">关闭</button>
+  </dialog>
+  <dialog id="revokeDialog" aria-labelledby="revokeTitle" aria-describedby="revokeMessage">
+    <h2 id="revokeTitle" data-en="Revoke this note?">确认销毁这封密信？</h2>
+    <p id="revokeMessage" data-en="This permanently deletes the stored note and attachments and cancels remaining views. Copies already claimed cannot be recalled.">销毁后，服务器将删除密信和附件，收件人无法再领取。已经领取的副本无法收回，此操作不可撤销。</p>
+    <div class="choices">
+      <button id="keep" class="secondary" autofocus data-en="Cancel">取消</button>
+      <button id="confirmRevoke" class="primary" data-en="Revoke permanently">确认销毁</button>
+    </div>
+  </dialog>
   <dialog id="preview" aria-labelledby="filename">
     <div class="head">
       <b id="filename" dir="auto"></b>
@@ -180,9 +260,10 @@
     <button id="close" aria-label="关闭" data-en-label="Close"><svg><use href="/icons.svg#close"/></svg></button>
     <h2 id="instructions" data-en="How it works">使用说明</h2>
     <h3 data-en="1. Write and encrypt">1. 写下密信</h3>
-    <p data-en="Add text, paste a screenshot or drop up to 8 files (5 MiB total). Defaults are 1 day, one view and 10 seconds. Choose Custom to change any limit.">输入文字、粘贴截图或拖入附件。每封最多 8 个文件，合计 5 MiB。默认 1 天内可领取 1 次，解密后可阅读 10 秒。各选项均可自定义。</p>
+    <p data-en="Write text or add up to 8 files (5 MiB total). Defaults are 1 day, one view and 10 seconds. You can customize all three. Suggested reading times are optional.">输入文字、粘贴截图或拖入附件。每封最多 8 个文件，合计 5 MiB。默认 1 天内可领取 1 次，解密后可阅读 10 秒。各项均可自定义。长文或多附件可按提示延长倒计时。</p>
     <h3 data-en="2. Share the complete link">2. 发送完整链接</h3>
     <p data-en="The part after # contains the decryption key. Keep the full link private. If you set a password, send it separately.">链接中 # 后的部分包含解密密钥。请只将完整链接交给收件人。若设置密码，请通过其他渠道单独告知。</p>
+    <p data-en="Only share the recipient link or QR code. Save the private management link to check claims or revoke future access.">分享收件链接或二维码即可。管理链接仅供发件人保管，可查询领取情况或销毁密信。</p>
     <h3 data-en="3. Read and burn">3. 阅读与焚毁</h3>
     <p data-en="Opening consumes one view, even if the connection then drops. The last view removes the database entry. The timer clears this page. Other allowed views remain available until expiry.">确认领取会消耗一次机会，即便随后断网。最后一次领取时，数据库中的记录会删除。倒计时只清除当前页面，剩余次数在到期前仍可使用。</p>
     <p class="hint" data-en="Viewing images does not pause the timer. Downloads and screenshots remain on the recipient’s device.">放大图片不会暂停倒计时。已下载的附件和截图会保留在收件人的设备上。</p>

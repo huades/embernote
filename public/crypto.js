@@ -1,8 +1,8 @@
-export const MAX_BYTES = 16_384;
-export const MAX_FILES = 8;
-export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const MAX_OVERHEAD = 65_536;
-const TAG_BYTES = 16;
+import { checkString, MAX_BYTES, pack, unpack } from './bundle.js';
+import { MAX_CIPHER_BYTES, TAG_BYTES, validBytes, randomToken, revokeDigest } from './protocol.js';
+
+export { MAX_BYTES } from './bundle.js';
+export { MAX_FILES, MAX_FILE_BYTES } from './protocol.js';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const bundleContext = encoder.encode('sealed-note:bundle:v2');
@@ -18,20 +18,8 @@ function encode(bytes) {
 }
 
 function decode(value, min, max = min) {
-  if (typeof value !== 'string') throw new TypeError('Expected a base64url string');
+  if (!validBytes(value, min, max)) throw new TypeError('Invalid base64url field');
   const size = Math.floor((value.length * 3) / 4);
-  const tail = value.length % 4;
-  // Check unused bits too. An alternate spelling of a link must never claim a note.
-  if (
-    size < min ||
-    size > max ||
-    tail === 1 ||
-    (tail === 2 && !/[AQgw]$/.test(value)) ||
-    (tail === 3 && !/[AEIMQUYcgkosw048]$/.test(value)) ||
-    !/^[\w-]+$/.test(value)
-  ) {
-    throw new TypeError('Invalid base64url field');
-  }
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value, { alphabet: 'base64url' });
   const binary = atob(value.replaceAll('-', '+').replaceAll('_', '/'));
   const bytes = new Uint8Array(size);
@@ -45,13 +33,6 @@ export function validKey(key) {
     return true;
   } catch {
     return false;
-  }
-}
-
-function checkString(value) {
-  // Reject lone surrogates instead of silently replacing them during UTF-8 encoding.
-  if (typeof value !== 'string' || /[\uD800-\uDFFF]/u.test(value)) {
-    throw new TypeError('Expected a valid Unicode string');
   }
 }
 
@@ -91,13 +72,16 @@ async function encrypt(bytes, key, password, additionalData) {
   return {
     iv: encode(iv),
     salt: salt && encode(salt),
-    ciphertext: encode(new Uint8Array(encrypted)),
+    ciphertext: new Uint8Array(encrypted),
   };
 }
 
 async function decrypt({ iv, salt, ciphertext }, key, password, maxBytes, additionalData) {
   const params = aesParams(decode(iv, 12), additionalData);
-  const encrypted = decode(ciphertext, 1 + TAG_BYTES, maxBytes + TAG_BYTES);
+  const encrypted =
+    ciphertext instanceof Uint8Array ? ciphertext : decode(ciphertext, 1 + TAG_BYTES, maxBytes + TAG_BYTES);
+  if (encrypted.length <= TAG_BYTES || encrypted.length > maxBytes + TAG_BYTES)
+    throw new RangeError('Invalid ciphertext length');
   const aesKey = await noteKey(key, password, salt === null ? null : decode(salt, 16), 'decrypt');
   return new Uint8Array(await crypto.subtle.decrypt(params, aesKey, encrypted));
 }
@@ -107,8 +91,9 @@ export async function seal(text, password = '') {
   checkString(text);
   const bytes = encoder.encode(text);
   if (bytes.length < 1 || bytes.length > MAX_BYTES) throw new RangeError('Invalid message length');
-  const key = encode(crypto.getRandomValues(new Uint8Array(32)));
-  return { key, ...(await encrypt(bytes, key, password)) };
+  const key = randomToken(32);
+  const packet = await encrypt(bytes, key, password);
+  return { key, ...packet, ciphertext: encode(packet.ciphertext) };
 }
 
 export async function unseal(packet, key, password = '') {
@@ -139,85 +124,46 @@ export async function parseFragment(fragment) {
   return { id, key, version: 2 };
 }
 
-function checkContents(textSize, files) {
-  if (!Number.isInteger(textSize) || textSize < 0 || textSize > MAX_BYTES) {
-    throw new RangeError('Invalid message length');
-  }
-  if (!Array.isArray(files) || files.length > MAX_FILES || (!textSize && !files.length)) {
-    throw new RangeError('Invalid attachment count');
-  }
-  let total = 0;
-  for (const { name, type, size } of files) {
-    checkString(name);
-    if (!name || name === '.' || name === '..' || /[/\\\u0000-\u001f\u007f]/.test(name)) {
-      throw new TypeError('Invalid file name');
-    }
-    if (typeof type !== 'string' || /[^\x20-\x7e]/.test(type)) throw new TypeError('Invalid file type');
-    if (!Number.isInteger(size) || size < 0 || size > MAX_FILE_BYTES - total) {
-      throw new RangeError('Invalid attachment size');
-    }
-    total += size;
-  }
-  return total;
-}
-
-// Wire format before encryption: big-endian header size, UTF-8 JSON header,
-// raw UTF-8 text, then raw file bytes in header order. All metadata is private.
-async function pack(text, files) {
-  checkString(text);
-  if (!Array.isArray(files) && !(typeof FileList !== 'undefined' && files instanceof FileList)) {
-    throw new TypeError('Expected a list of files');
-  }
-  const message = encoder.encode(text);
-  const attachments = Array.from(files);
-  if (attachments.some((file) => !(file instanceof File))) throw new TypeError('Expected File objects');
-  const total = checkContents(message.length, attachments);
-  const header = encoder.encode(
-    JSON.stringify({
-      textSize: message.length,
-      files: attachments.map(({ name, type, size }) => ({ name, type, size })),
-    }),
-  );
-  const offset = 4 + header.length + message.length;
-  if (offset > MAX_OVERHEAD) throw new RangeError('File metadata too large');
-  const bytes = new Uint8Array(offset + total);
-  new DataView(bytes.buffer).setUint32(0, header.length);
-  bytes.set(header, 4);
-  bytes.set(message, 4 + header.length);
-  let position = offset;
-  for (const file of attachments) {
-    bytes.set(new Uint8Array(await file.arrayBuffer()), position);
-    position += file.size;
-  }
-  return bytes;
-}
-
-function unpack(bytes) {
-  const start = 4 + new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
-  if (start > MAX_OVERHEAD || start > bytes.length) throw new RangeError('Invalid bundle header');
-  const { textSize, files } = JSON.parse(decoder.decode(bytes.subarray(4, start)));
-  const total = checkContents(textSize, files);
-  let position = start + textSize;
-  if (position > MAX_OVERHEAD || position + total !== bytes.length)
-    throw new RangeError('Invalid bundle size');
-  const text = decoder.decode(bytes.subarray(start, position));
-  const attachments = files.map(({ name, type, size }) => {
-    const contents = bytes.subarray(position, position + size);
-    position += size;
-    return new File([contents], name, { type });
-  });
-  return { text, files: attachments };
-}
-
-// Only the fragment stays in the link. Send the other four fields to the API.
-export async function sealBundle(text, files = [], password = '') {
+// The note secret and the sender's revocation secret are independent.
+// Only their lookup ID and revocation digest may be sent during creation.
+async function sealContents(text, files, password) {
   const bytes = await pack(text, files);
-  const fragment = encode(crypto.getRandomValues(new Uint8Array(16)));
+  const fragment = randomToken(16);
   const { id, key } = await parseFragment(fragment);
   return { fragment, id, ...(await encrypt(bytes, key, password, bundleContext)) };
 }
 
+export async function sealBinary(text, files = [], password = '') {
+  const { fragment, id, iv, salt, ciphertext } = await sealContents(text, files, password);
+  const secret = randomToken(32);
+  return {
+    recipient: fragment,
+    manager: 'revoke.' + id + '.' + secret,
+    ciphertext,
+    metadata: { id, iv, salt, revokeHash: await revokeDigest(secret) },
+  };
+}
+
+export function parseManager(fragment) {
+  const fields = fragment.split('.');
+  if (
+    fields.length !== 3 ||
+    fields[0] !== 'revoke' ||
+    !validBytes(fields[1], 16) ||
+    !validBytes(fields[2], 32)
+  ) {
+    throw new TypeError('Invalid management link');
+  }
+  return { id: fields[1], secret: fields[2] };
+}
+
+// Compatible JSON path for v2 fixtures and older clients.
+export async function sealBundle(text, files = [], password = '') {
+  const packet = await sealContents(text, files, password);
+  return { ...packet, ciphertext: encode(packet.ciphertext) };
+}
+
 export async function unsealBundle(packet, key, password = '') {
-  const bytes = await decrypt(packet, key, password, MAX_FILE_BYTES + MAX_OVERHEAD, bundleContext);
+  const bytes = await decrypt(packet, key, password, MAX_CIPHER_BYTES - TAG_BYTES, bundleContext);
   return unpack(bytes);
 }

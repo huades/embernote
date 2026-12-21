@@ -1,0 +1,212 @@
+/* Keep native menus and their keyboard controls. The visible labels are compact. */
+.preference {
+  position: relative;
+  justify-content: center;
+  min-width: 28px;
+}
+.preference select {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  height: 100%;
+}
+.preference:focus-within {
+  outline: 2px solid var(--orange);
+  outline-offset: 4px;
+  border-radius: 5px;
+}
+.preference:hover {
+  color: var(--orange);
+}
+#langLabel {
+  min-width: 2em;
+}
+@media (max-width: 560px) {
+  nav {
+    gap: 10px;
+  }
+  #langLabel {
+    display: none;
+  }
+}
+:lang(ja) :is(h1, h2) {
+  letter-spacing: 0;
+}
+:lang(ja) .settings label > span svg {
+  display: none;
+}
+:lang(ja) .intro p {
+  letter-spacing: 0;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --orange: #b33e0f;
+  --muted: #706058;
+  --line: #e2d6c8;
+  --inset: #fffcf8;
+  background: #fff8ee;
+  color: #36251f;
+
+  body {
+    background:
+      radial-gradient(ellipse at 18% 65%, #ffb9693b, transparent 46%),
+      radial-gradient(ellipse at 86% 15%, #ffefdb, transparent 48%);
+  }
+  .intro {
+    mix-blend-mode: normal;
+    isolation: isolate;
+  }
+  h1 {
+    color: #382015;
+  }
+  h1 em {
+    background-image: linear-gradient(135deg, #ce4b13, #b0320a);
+  }
+  .art {
+    filter: drop-shadow(0 14px 18px #8a380e35);
+  }
+  /* The same artwork sits on ivory paper. Keep the opaque envelope and
+     let the light of the flames blend into the page around it. */
+  .art img {
+    mask: url('/envelope.webp') 0 0 / 100% 100% no-repeat luminance;
+    filter: saturate(1.35);
+  }
+  .art::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('/envelope.webp') 0 0 / 100% 100% no-repeat;
+    clip-path: polygon(
+      14% 35.3%,
+      67.6% 25.6%,
+      68.2% 31%,
+      66% 35%,
+      68% 35%,
+      67.3% 42%,
+      69% 45%,
+      71% 47%,
+      72.5% 52%,
+      74% 52%,
+      73.6% 58%,
+      76.5% 70.4%,
+      19.5% 83.8%
+    );
+  }
+  .brand span,
+  nav,
+  .github,
+  .intro p,
+  footer,
+  #close,
+  .again,
+  dialog p,
+  .result p,
+  #share p,
+  .settings label > span,
+  .protect,
+  .settings svg,
+  .protect svg,
+  .tools button,
+  .file-row > button:not(.file-info) {
+    color: #66534b;
+  }
+  .hint {
+    color: #66534b !important;
+  }
+  :is(nav > *, .brand, .again, #close):hover {
+    color: var(--orange);
+  }
+  .github::before {
+    background: var(--line);
+  }
+  .panel,
+  dialog {
+    background: linear-gradient(135deg, #fff, #fffcf8);
+    border-color: #e8d6c6;
+    box-shadow:
+      0 22px 60px #7a3c1417,
+      0 2px 8px #7a3c1408;
+  }
+  .badge,
+  #share h2 svg {
+    color: #11694c;
+  }
+  ::placeholder {
+    color: #806e64;
+  }
+  select,
+  .file-row,
+  .secondary,
+  #cancel,
+  .qr-panel {
+    border-color: var(--line);
+    background: #fff6ea;
+    color: #423029;
+  }
+  .secondary:hover,
+  #cancel:hover {
+    background: #ffe9d0;
+  }
+  .sender {
+    border-color: var(--line);
+  }
+  .primary {
+    background: linear-gradient(105deg, #c7460d, #b8330d 65%, #ac280e);
+  }
+  #revokeDialog .primary {
+    background: #b32a0c;
+  }
+  #protect {
+    background: #91817a;
+  }
+  #protect:checked {
+    background: #bf4314;
+  }
+  #share h3,
+  .recipient #link {
+    color: #3d2921;
+  }
+  .tag,
+  #readingTip,
+  #readingTip button,
+  #timer,
+  #delivery,
+  #status,
+  #privateLink,
+  #share #separate,
+  #passwordTools button,
+  .new-note,
+  #copyGenerated,
+  .file-info svg,
+  .file-row > a,
+  h3,
+  .file-row :is(a, button):hover,
+  .tools button:hover {
+    color: var(--orange);
+  }
+  #readingTip {
+    border-color: #f6c9a1;
+    background: #fff3e6;
+  }
+  #timer.urgent,
+  .danger {
+    color: #aa2406;
+  }
+  .danger {
+    border-color: #e7b6a7;
+  }
+  #progress,
+  #progress::-webkit-progress-bar {
+    background: #f7e4d3;
+  }
+  :focus-visible {
+    outline-color: var(--orange);
+  }
+  .drag #dropHint {
+    background: #fff2e7ef;
+    color: var(--orange);
+  }
+}

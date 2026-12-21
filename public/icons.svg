@@ -20,4 +20,9 @@
   <symbol id="clip" viewBox="0 0 24 24"><path d="m20.5 11-9 9a6 6 0 0 1-8.5-8.5l9-9a4 4 0 1 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.2-8.2"/></symbol>
   <symbol id="file" viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM14 2v6h5M9 13h6M9 17h4"/></symbol>
   <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="dark" viewBox="0 0 24 24"><path d="M20.8 14.3A9.15 9.15 0 0 1 9.7 3.2 9.1 9.1 0 1 0 20.8 14.3Z"/></symbol>
+  <symbol id="light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="system" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 16V2M7 7l5-5 5 5M5 10H3v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V10h-2"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 4v6h6m12 10v-6h-6M3.5 10a9 9 0 0 1 16.1-3M20.5 14A9 9 0 0 1 4.4 17"/></symbol>
 </svg>
